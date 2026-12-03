@@ -100,7 +100,7 @@ jobs:
       # on another digest.
       - name: Locate the shared chart push
         id: chart-push
-        uses: krateo-platformops/.github/.github/actions/chart-push@4c6aebb6b1ec685ab77d7511ab32277ba0c3baf6 # 1.0.2
+        uses: krateo-platformops/.github/.github/actions/chart-push@f948f9046df140da56e4668dbb14411f08ceeab4 # 3.1.0
 
       # The chart and its CompositionDefinition stamped at the pre-release version, the CompositionDefinition shipped
       # inside the archive as release-oci does, then pushed. The version shape is checked again here, before anything
