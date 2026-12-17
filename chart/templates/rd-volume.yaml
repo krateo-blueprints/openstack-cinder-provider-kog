@@ -36,10 +36,10 @@ spec:
     # a spec change to size, imageRef, volume_type or availability_zone after create is ignored, not
     # shown as not up to date. Metadata is compared by the keys the CR names that the
     # volume also has (rest-dynamic-controller 1.0.0, measured): a CHANGED value, or metadata emptied
-    # completely, is drift and the update restores it; ONE key deleted, or any key added, out of band is
+    # completely, is drift and the update restores it; a key added OR removed out of band is
     # skipped by the comparison and is only corrected by the next update. requirePresentFields would
     # make absence drift, but it takes static paths and a metadata key is the CR's data, so it cannot
-    # name them; an opt-in for extra remote keys is krateo-platformops/oasgen-provider#1305.
+    # name them. Both directions are tracked in krateo-platformops/oasgen-provider#1305.
     #
     # READY MEANS THE VOLUME EXISTS, not that it is usable: the 202 sets Pending, and the first get
     # that answers 200 makes the CR Ready, whatever the volume's status. Wait for

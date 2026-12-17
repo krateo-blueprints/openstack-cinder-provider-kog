@@ -23,7 +23,7 @@ for the kind. There is no hand-written controller and no image of its own.
 - **Update** (0.2.0): `PUT /volumes/{id}` with `name`, `description` and `metadata` only, which is all Cinder's
   update accepts. `spec.volume.metadata` is Cinder's native volume metadata (string to string), the place for
   key=value tags; a changed value is drift and the update restores it. Drift is judged only on those three
-  fields (`compareScope: updatable`), so a change to `size` or `imageRef` after create is ignored. Metadata keys added out of band are not detected as drift until oasgen-provider#1305 lands (an update still replaces the whole map).
+  fields (`compareScope: updatable`), so a change to `size` or `imageRef` after create is ignored. A metadata key added OR removed out of band is not detected as drift until krateo-platformops/oasgen-provider#1305 lands; a changed value and an emptied map are detected, and any update replaces the whole map.
   [docs/overview.md](docs/overview.md) explains it.
 - **Ready means the volume exists**, not that it is `available`. Wait for
   `status.volume.status == available` before you boot from it or attach it.
