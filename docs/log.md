@@ -27,7 +27,7 @@ Release notes live in GitHub Releases.
 - **Known limit (measured on rest-dynamic-controller 1.0.0):** the controller compares only the keys the CR names that
   the volume also has, so one metadata key deleted, or any key added, out of band is not drift until some update
   sends the map (Cinder replaces it). Metadata emptied completely is drift. `requirePresentFields` does not help: it
-  takes static paths and metadata keys are the CR's data.
+  takes static paths and metadata keys are the CR's data. The opt-in for extra remote keys is krateo-platformops/oasgen-provider#1305.
 - **Gate:** `hack/check-native-metadata.py` (generated CRD, update verb, transform, a model of the drift rule, and a
   negative control on two mutants). The CompositionDefinition example moves to `v0-2-0`.
 

@@ -109,7 +109,7 @@ characters; values at most 255), and is where the CMP's key=value tags live: key
 the map on update (`cinder/objects/volume.py` `Volume.save`: items not sent are deleted), so an update
 also removes keys added out of band. The controller's drift rule compares only the keys the CR names that
 the volume also has: a changed value, or metadata emptied completely, is drift and is restored; one key deleted or any key added
-out of band is not seen until some update sends the map (measured on rest-dynamic-controller 1.0.0).
+out of band is not seen until some update sends the map (measured on rest-dynamic-controller 1.0.0). An opt-in to treat extra remote keys as drift is tracked in krateo-platformops/oasgen-provider#1305; until it exists, keys added out of band are not detected.
 `requirePresentFields` cannot close it: its paths are static and a metadata key is the CR's data. That is the
 controller's rule, not something this chart can change (`hack/check-native-metadata.py` pins it).
 

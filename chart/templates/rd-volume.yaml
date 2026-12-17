@@ -39,7 +39,7 @@ spec:
     # completely, is drift and the update restores it; ONE key deleted, or any key added, out of band is
     # skipped by the comparison and is only corrected by the next update. requirePresentFields would
     # make absence drift, but it takes static paths and a metadata key is the CR's data, so it cannot
-    # name them; an opt-in for extra remote keys is tracked on the controller's side.
+    # name them; an opt-in for extra remote keys is krateo-platformops/oasgen-provider#1305.
     #
     # READY MEANS THE VOLUME EXISTS, not that it is usable: the 202 sets Pending, and the first get
     # that answers 200 makes the CR Ready, whatever the volume's status. Wait for
