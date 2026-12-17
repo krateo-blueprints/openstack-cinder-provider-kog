@@ -13,6 +13,22 @@ timestamp: 2026-11-25T00:00:00Z
 
 Release notes live in GitHub Releases.
 
+## 2026-12-17: update verb and native metadata (0.2.0)
+
+- **Why:** the CMP's key=value tags must be native on OpenStack resources and drift must be restored. Cinder
+  keeps them as volume metadata, a string to string map, and the Volume kind had no update verb.
+- **What:** `spec.volume.metadata` on create and in the get response; an update verb `PUT /volumes/{volume_id}`
+  with `name`, `description` and `metadata` only (the body Cinder accepts, read from cinder stable/2026.1
+  `cinder/api/schemas/volumes.py` `update`); `compareScope: updatable` so create-only fields never read as drift.
+  Replaces the earlier "no update verb" decision: the controller can now send a reduced body, by a
+  `requestTransform` allowlist.
+- **Behaviour change:** a spec change to `size`, `imageRef`, `volume_type` or `availability_zone` after create is
+  now ignored, where 0.1.0 reported it as not up to date.
+- **Known limit:** the controller compares only the keys the CR names that the volume also has, so a metadata key
+  deleted or added out of band is not drift until some update sends the map (Cinder replaces it).
+- **Gate:** `hack/check-native-metadata.py` (generated CRD, update verb, transform, a model of the drift rule, and a
+  negative control on two mutants). The CompositionDefinition example moves to `v0-2-0`.
+
 ## 2026-11-25: pre-releases
 
 - **Why:** run B must install an untagged commit through the normal CompositionDefinition path, and release-oci cannot:

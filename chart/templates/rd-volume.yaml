@@ -22,11 +22,21 @@ spec:
     # NO FINDBY, like glance-kog's Image and nova-kog's Instance. Cinder volume names are not unique,
     # so a findby by name could adopt another volume of the same name.
     #
-    # NO UPDATE VERB. Cinder's update (PUT /volumes/{id}) accepts only name, description and metadata
-    # and refuses anything else (cinder/api/schemas/volumes.py `update`: additionalProperties false).
-    # rest-dynamic-controller sends spec.volume whole, size and imageRef included, so every update
-    # would be a 400. And a changed size is drift no update could fix. So a spec change after create
-    # shows as a not-up-to-date condition naming the field, and nothing is sent.
+    # UPDATE IS PUT /volumes/{id} WITH name, description AND metadata ONLY. That is all Cinder's update
+    # accepts (cinder/api/schemas/volumes.py `update`: additionalProperties false), and it is what lets
+    # a CR's metadata, the CMP's key=value tags, be restored when it drifts. rest-dynamic-controller
+    # would send spec.volume whole, size and imageRef included, which Cinder answers with a 400; the
+    # update's requestTransform keeps only those three keys (newer controllers also prune the body to
+    # the update schema, pruneUpdateBody), so only they go out. A metadata map REPLACES Cinder's, so an update also removes keys added
+    # out of band.
+    #
+    # compareScope updatable: drift is judged only on what the update can send. Without it a changed
+    # size or imageRef (create-only, no update could change them) would read as drift on every
+    # observe and send a no-op update forever. The cost is that such a change is no longer reported:
+    # a spec change to size, imageRef, volume_type or availability_zone after create is ignored, not
+    # shown as not up to date. Metadata is compared by the keys the CR names that the
+    # volume also has: a CHANGED value is drift and the update restores it, but a key deleted or added
+    # out of band is skipped by the comparison and is only corrected by the next update.
     #
     # READY MEANS THE VOLUME EXISTS, not that it is usable: the 202 sets Pending, and the first get
     # that answers 200 makes the CR Ready, whatever the volume's status. Wait for
@@ -45,6 +55,7 @@ spec:
       - volume.attachments
       - volume.volume_type
       - volume.availability_zone
+    compareScope: updatable
     verbsDescription:
       - action: create
         method: POST
@@ -62,6 +73,16 @@ spec:
         fieldMapping:
           - inPath: volume_id
             inCustomResource: status.volume.id
+      - action: update
+        method: PUT
+        path: /volumes/{volume_id}
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: status.volume.id
+        # An allowlist, so the body is valid on every controller version whether or not it prunes the
+        # update body itself: only keys the CR sets, and only the three Cinder accepts.
+        requestTransform:
+          inline: '{volume: (.volume | {name, description, metadata} | with_entries(select(.value != null)))}'
       - action: delete
         method: DELETE
         path: /volumes/{volume_id}

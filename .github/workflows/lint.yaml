@@ -168,3 +168,11 @@ jobs:
 
       - name: Generated CRDs (hack/render-check.py)
         run: python3 hack/render-check.py "$RUNNER_TEMP/render.yaml" http://localhost:8081/render
+
+      # Gating. Volume carries Cinder's native metadata (the CMP's key=value tags) in the generated CRD, the
+      # update is PUT /volumes/{volume_id} with name, description and metadata only, and drift on metadata
+      # reaches it. Self-tests on a mutant without metadata and one without the update verb.
+      - name: Native metadata and update (hack/check-native-metadata.py)
+        run: |
+          python3 -m pip install --quiet "pyyaml==6.0.2"
+          python3 hack/check-native-metadata.py "$RUNNER_TEMP/render.yaml" http://localhost:8081/render

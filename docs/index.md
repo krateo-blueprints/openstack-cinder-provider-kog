@@ -13,8 +13,8 @@ timestamp: 2026-11-25T00:00:00Z
 
 # openstack-cinder-provider-kog
 
-A Krateo KOG provider for OpenStack Cinder (block storage v3). One kind in 0.1.0: `Volume`, with
-create, get and delete. oasgen-provider generates the CRD from a curated OpenAPI subset and runs the
+A Krateo KOG provider for OpenStack Cinder (block storage v3). One kind: `Volume`, with
+create, get, update (name, description, metadata) and delete. oasgen-provider generates the CRD from a curated OpenAPI subset and runs the
 controller. A Keystone auth-bridge proxy adds the token.
 
 | Page | What it covers |

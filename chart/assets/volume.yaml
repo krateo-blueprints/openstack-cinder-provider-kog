@@ -2,14 +2,14 @@ openapi: 3.0.3
 info:
   title: OpenStack Block Storage (Cinder) v3 - Volumes (KOG subset)
   description: |
-    Hand-curated OpenAPI 3.0 subset of the Cinder block-storage v3 API: create, show and
-    delete a volume. Every field below was read from cinder at stable/2026.1 (commit
+    Hand-curated OpenAPI 3.0 subset of the Cinder block-storage v3 API: create, show, update
+    (name, description, metadata) and delete a volume. Every field below was read from cinder at stable/2026.1 (commit
     58f7ac750dba3648d0f5c8517dba5e8f529f26cd) and from the Block Storage API v3 reference,
     https://docs.openstack.org/api-ref/block-storage/v3/ (source: cinder
     api-ref/source/v3/volumes-v3-volumes.inc). Each schema names its source file.
 
     Paths are relative to the block-storage endpoint, which must be the project-less v3 root
-    (".../v3"): POST /volumes, GET and DELETE /volumes/{volume_id}. Cinder 2026.1 routes every
+    (".../v3"): POST /volumes, GET, PUT and DELETE /volumes/{volume_id}. Cinder 2026.1 routes every
     resource both with and without a /{project_id} prefix, for every microversion
     (cinder/api/v3/router.py ProjectMapper.resource L57-97; api-ref v3 index note on 3.67).
     The README records why this subset uses the project-less form.
@@ -81,6 +81,47 @@ components:
           minLength: 1
           maxLength: 255
           description: Availability zone for the volume. Optional.
+        metadata:
+          $ref: '#/components/schemas/VolumeMetadata'
+    # Volume metadata: string keys to string values. Source: cinder/api/schemas/volumes.py `create` and
+    # `update` use parameter_types.extra_specs / metadata_allows_null (cinder/api/validation/
+    # parameter_types.py): keys match ^[a-zA-Z0-9-_:. /]{1,255}$, values are strings of at most 255
+    # characters, no other key is accepted. Used for the CMP's key=value tags: key -> value.
+    VolumeMetadata:
+      type: object
+      description: >-
+        User metadata of the volume, key to value. Keys: 1-255 characters of letters, digits and
+        "-_:. /". Values: strings of at most 255 characters. An update REPLACES the whole map (Cinder
+        deletes the keys that are not sent: cinder/objects/volume.py Volume.save, "Metadata items that
+        are not specified in the self.metadata will be deleted").
+      additionalProperties:
+        type: string
+        maxLength: 255
+    # Request body of PUT /volumes/{volume_id}. Source: cinder/api/schemas/volumes.py `update`
+    # (additionalProperties false at both levels: anything but these keys is a 400) and
+    # cinder/api/v3/volumes.py VolumeController.update L482-513. `display_name` and
+    # `display_description` are also accepted by Cinder, as v2 aliases of name and description; they are
+    # not declared here.
+    VolumeUpdateRequest:
+      type: object
+      required:
+        - volume
+      properties:
+        volume:
+          $ref: '#/components/schemas/VolumeUpdate'
+    VolumeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          description: Volume name.
+        description:
+          type: string
+          maxLength: 255
+          description: Volume description.
+        metadata:
+          $ref: '#/components/schemas/VolumeMetadata'
     # Response body of POST /volumes (202) and GET /volumes/{volume_id} (200). Both return
     # self._view_builder.detail(req, volume) (cinder/api/v3/volumes.py create L474-475, show
     # L97-107), built in cinder/api/v3/views/volumes.py legacy_detail L134-178. Only the fields a
@@ -130,6 +171,14 @@ components:
         availability_zone:
           type: string
           nullable: true
+        metadata:
+          type: object
+          description: >-
+            The volume's metadata. Cinder shows the visible admin keys (readonly, attached_mode)
+            of an attached volume here too (cinder/api/v3/volumes.py show L97-107,
+            api_utils.add_visible_admin_metadata).
+          additionalProperties:
+            type: string
         volume_type:
           type: string
           nullable: true
@@ -225,6 +274,28 @@ paths:
                 $ref: '#/components/schemas/VolumeResponse'
         '404':
           description: The volume does not exist (or was deleted).
+    put:
+      operationId: updateVolume
+      summary: Update a volume's name, description and metadata
+      description: >-
+        cinder/api/v3/volumes.py VolumeController.update L482-513. The body accepts only name,
+        description and metadata (cinder/api/schemas/volumes.py `update`). The metadata map REPLACES
+        the volume's metadata (cinder/objects/volume.py Volume.save: db.volume_metadata_update with
+        delete=True). Answers 200 with the volume (self._view_builder.detail). A volume in status
+        maintenance is refused (cinder/volume/api.py API.update).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeUpdateRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeResponse'
     delete:
       operationId: deleteVolume
       summary: Delete a volume (202; deletion is asynchronous)
