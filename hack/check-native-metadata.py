@@ -81,15 +81,16 @@ def jq(expr, doc):
 
 
 def compare_existing(cr, remote):
-    """Model of comparison.CompareExisting: keys absent on either side ignored, maps by key (the CR's keys
-    only), slices ordered, scalars by value."""
+    """Model of Comparer.CompareExisting on rest-dynamic-controller 1.0.0 (measured with the real comparer):
+    keys absent on either side ignored, maps by key (the CR's keys only) unless the remote object is empty,
+    scalars by value."""
     for k, v in cr.items():
         if k not in remote:
             continue
         rv = remote[k]
         if isinstance(v, dict):
-            if not isinstance(rv, dict) or not compare_existing(v, rv):
-                return False
+            if not isinstance(rv, dict) or (v and not rv) or not compare_existing(v, rv):
+                return False  # (v and not rv): a remote object emptied of every key the CR names is drift
         elif v != rv:
             return False
     return True
@@ -135,9 +136,12 @@ def main(rendered, url):
         remote = lambda md: {"volume": {"id": "1", "name": "v", "size": 1, "status": "available", "metadata": md}}
         check("remote metadata equals the spec -> no update", compare_existing(cr, remote({"team": "a", "env": "prod"})))
         check("remote value changed -> drift -> update", not compare_existing(cr, remote({"team": "a", "env": "dev"})))
-        # KNOWN LIMIT, asserted so a change in the controller's rule shows up here: a key the remote lacks
-        # is skipped by the comparison, so a key deleted (or added) out of band is not seen as drift. It is
-        # restored by the next update, which sends the whole map (Cinder replaces it).
+        # KNOWN LIMIT, asserted so a change in the controller's rule shows up here (measured on
+        # rest-dynamic-controller 1.0.0): a key the remote lacks is skipped by the comparison, so ONE key
+        # deleted, or any key added, out of band is not seen as drift. Metadata emptied completely IS drift.
+        # requirePresentFields cannot close it: its paths are static and metadata keys are the CR's data.
+        # It is restored by the next update, which sends the whole map (Cinder replaces it).
+        check("all metadata removed out of band IS drift", not compare_existing(cr, remote({})))
         check("known limit: remote key removed out of band is NOT seen as drift", compare_existing(cr, remote({"env": "prod"})))
         check("known limit: remote key added out of band is NOT seen as drift", compare_existing(cr, remote({"team": "a", "env": "prod", "x": "1"})))
         check("the update then carries the spec's metadata", jq(expr, cr)["volume"].get("metadata") == {"env": "prod", "team": "a"})
