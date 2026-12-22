@@ -33,6 +33,11 @@ spec:
     size: 1
     name: data-1
     description: an empty volume made by the Cinder KOG
+    # Cinder's native volume metadata (string to string): key=value tags. Updatable; a changed value
+    # is put back.
+    metadata:
+      cost-center: "1234"
+      environment: demo
 ---
 # A bootable volume: Cinder copies the Glance image onto it and sets bootable "true".
 apiVersion: blockstorage.openstack.krateo.io/v3-0

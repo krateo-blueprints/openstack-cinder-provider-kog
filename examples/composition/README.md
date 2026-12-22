@@ -30,7 +30,7 @@ It creates no volume. Create volumes with `Volume` CRs: see [bootable-volume](..
    stamped copy:
 
    ```console
-   $ helm pull oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.1.0 --untar
+   $ helm pull oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.0 --untar
    $ kubectl apply -f openstack-cinder-provider-kog/compositiondefinition.yaml
    ```
 3. A Secret with key `clouds.yaml` exists in the namespace. On krateo-openstack-blueprint, set
@@ -40,12 +40,12 @@ It creates no volume. Create volumes with `Volume` CRs: see [bootable-volume](..
 
 ## The Composition
 
-The apiVersion follows the chart version: chart `0.1.0` serves `composition.krateo.io/v0-1-0`. The
+The apiVersion follows the chart version: chart `0.2.0` serves `composition.krateo.io/v0-2-0`. The
 Kind is the CompositionDefinition's name without hyphens. The `spec` is the chart's values
 ([configuration](../../docs/configuration.md)).
 
 ```yaml
-apiVersion: composition.krateo.io/v0-1-0
+apiVersion: composition.krateo.io/v0-2-0
 kind: OpenstackCinderProviderKog
 metadata:
   name: openstack-cinder-provider-kog

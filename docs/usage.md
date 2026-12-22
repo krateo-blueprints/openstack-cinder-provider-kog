@@ -31,7 +31,7 @@ into valid-looking CRDs. **No cluster has run it yet.** The first live run is kr
 
 ```console
 $ helm upgrade --install openstack-cinder-provider-kog \
-    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.1.0 \
+    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.0 \
     -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
 
@@ -82,9 +82,11 @@ cause.
 
 ## Change a volume
 
-There is no update verb. After create, a changed `spec.volume` field shows as a not-up-to-date condition
-naming the field, and nothing is sent to Cinder. To change a volume, delete and recreate it, or change it
-in Cinder and bring the spec back in line.
+Since 0.2.0 an edit to `spec.volume.name`, `description` or `metadata` is sent to Cinder as
+`PUT /volumes/{id}`, and a changed value of those fields in Cinder is put back. `metadata` is Cinder's
+native volume metadata (string to string): use it for key=value tags. Nothing else is updatable: a change
+to `size`, `imageRef`, `volume_type` or `availability_zone` after create is ignored. To change those,
+delete and recreate the volume.
 
 ## Delete
 

@@ -94,14 +94,25 @@ enough), and the same `X-Auth-Token`. The templates differ only in names, commen
 YAML. The values differ in their Cinder defaults (`serviceType`, `cloudsSecret`), and the schema refuses an
 `upstreamEndpoint` that does not end in `/v3`.
 
-### No update verb
+### Update: name, description and metadata only (0.2.0)
 
 Cinder's `PUT /volumes/{id}` takes only `name`, `description`, `display_name`, `display_description`
 and `metadata`, with `additionalProperties: false` (`cinder/api/schemas/volumes.py` `update` L86-115).
-rest-dynamic-controller sends a top-level spec property whole, so an update would carry `size` and
-`imageRef` and be refused with 400. A changed size is also drift that no update could fix. Without an
-update verb, a spec change after create shows as a not-up-to-date condition naming the field, and
-nothing is sent (0.80.0 `restResources.go` Update logs "API action update not found" and returns).
+rest-dynamic-controller would send `spec.volume` whole, so an update would carry `size` and `imageRef`
+and be refused with 400. The update verb therefore has a `requestTransform` that keeps only `name`,
+`description` and `metadata` (and only those the CR sets), and `compareScope: updatable` limits drift to
+the fields the update can send: a changed `size` or `imageRef` is drift no update could fix, so it is not
+compared, and is ignored after create rather than reported.
+
+`metadata` is Cinder's native volume metadata, a string to string map (keys `[a-zA-Z0-9-_:. /]`, 1-255
+characters; values at most 255), and is where the CMP's key=value tags live: key to value. Cinder REPLACES
+the map on update (`cinder/objects/volume.py` `Volume.save`: items not sent are deleted), so an update
+also removes keys added out of band. The controller's drift rule compares only the keys the CR names that
+the volume also has: a changed value, or metadata emptied completely, is drift and is restored; a key added OR removed out of
+band is not seen until some update sends the map (measured on rest-dynamic-controller 1.0.0). It is tracked in
+krateo-platformops/oasgen-provider#1305; until that lands, neither direction is detected, and any update replaces the whole map.
+`requirePresentFields` cannot close it: its paths are static and a metadata key is the CR's data. That is the
+controller's rule, not something this chart can change (`hack/check-native-metadata.py` pins it).
 
 ### No findby
 

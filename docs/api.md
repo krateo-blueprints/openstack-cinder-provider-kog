@@ -37,8 +37,9 @@ What follows is the output of oasgen-render 0.80.0 and 0.93.0 for this chart, re
 | `volume.imageRef` | string, max 255 | no | a Glance image id; makes the volume bootable |
 | `volume.volume_type` | string, max 255 | no | give the name; Cinder reports the type by name |
 | `volume.availability_zone` | string, 1-255 | no | |
+| `volume.metadata` | object, string values (max 255), keys `[a-zA-Z0-9-_:. /]` 1-255 | no | native Cinder volume metadata; updatable; the place for key=value tags |
 
-`spec.volume` is sent whole as the create body, `{"volume": {...}}`.
+`spec.volume` is sent whole as the create body, `{"volume": {...}}`. The update (`PUT /volumes/{id}`, 0.2.0) sends only `name`, `description` and `metadata`.
 
 ### status
 
@@ -75,4 +76,4 @@ These lists are fixed once installed: oasgen-provider makes `identifiers` immuta
 ## The Composition kind
 
 Registering `compositiondefinition.yaml` serves `composition.krateo.io/v<version with dashes>`, Kind
-`OpenstackCinderProviderKog` (chart 0.1.0 serves `v0-1-0`). Its `spec` is the chart's values.
+`OpenstackCinderProviderKog` (chart 0.2.0 serves `v0-2-0`). Its `spec` is the chart's values.
