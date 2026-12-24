@@ -25,7 +25,7 @@ info:
 
     Limits (cinder/api/validation/parameter_types.py extra_specs, used by the update schema): key matches
     ^[a-zA-Z0-9-_:. /]{1,255}$ and the value is a string of at most 255. The key travels in the URL path,
-    so "/" is refused here as well.
+    so this kind accepts a narrower set (see the key property).
   # The generated CRD is served at a version derived from this string: v3-0.
   version: "3.0"
 servers:
@@ -48,11 +48,18 @@ components:
       properties:
         key:
           type: string
-          description: The metadata key. Immutable; a different key is a different CR.
+          description: >-
+            The metadata key: letters, digits and "-_:.", 1 to 255 characters, and not "." or "..". Cinder also
+            allows a space and "/", but the key is the last segment of the URL path, so this kind accepts only
+            characters that need no escaping there, and refuses the two dot segments, which an HTTP client
+            resolves (".../metadata/.." would address the volume itself). Immutable; a different key is a
+            different CR.
           minLength: 1
           maxLength: 255
-          pattern: '^[a-zA-Z0-9-_:. ]{1,255}$'
+          pattern: '^[a-zA-Z0-9_:.-]{1,255}$'
           x-kubernetes-validations:
+            - rule: "self != '.' && self != '..'"
+              message: "key must not be '.' or '..': as a URL path segment it would address another object"
             - rule: "self == oldSelf"
               message: "key is immutable: create a CR for the other key"
         value:
@@ -73,10 +80,14 @@ paths:
       - name: volume_id
         in: path
         required: true
-        description: The ID of the volume, for example a Volume's status.volume.id. Immutable.
+        description: >-
+          The ID of the volume, for example a Volume's status.volume.id: letters, digits and "-" (a Cinder id
+          is a UUID). Immutable.
         schema:
           type: string
           minLength: 1
+          maxLength: 255
+          pattern: '^[A-Za-z0-9-]+$'
           x-kubernetes-validations:
             - rule: "self == oldSelf"
               message: "volume_id is immutable: create another CR for another volume"

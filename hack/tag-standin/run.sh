@@ -180,6 +180,19 @@ if k patch volumemetadataitem m-cc --type=merge -p '{"spec":{"key":"cost-centre"
   bad "1b changing spec.key was ADMITTED (the old key would be left behind)"
 else ok "1b a changed spec.key is refused at admission"; fi
 
+# 1c: names that would leave their own URL path segment are refused: the dot segments, a "/", a space, and a
+#     volume id that is not letters, digits and "-" (an HTTP client resolves ".." and "x/.." would climb out).
+refuse_n=0; admitted=""
+for f in 'key=.' 'key=..' 'key=a/b' 'key=a b' 'volume_id=..' 'volume_id=x/..' 'volume_id=vol 1'; do
+  fld=${f%%=*}; val=${f#*=}
+  if itemcr probe-refuse vol-1 x y | python3 -c 'import sys,yaml; d=yaml.safe_load(sys.stdin); d["spec"][sys.argv[1]]=sys.argv[2]; print(yaml.safe_dump(d))' "$fld" "$val" \
+     | k apply --dry-run=server -f - >>"$OUT/1c.log" 2>&1; then admitted="$admitted [$fld=$val]"; else refuse_n=$((refuse_n+1)); fi
+done
+if itemcr probe-refuse vol-1 cost-center cc-1042 | k apply --dry-run=server -f - >>"$OUT/1c.log" 2>&1; then
+  if [ -z "$admitted" ]; then ok "1c all $refuse_n unsafe names are refused at admission, and the control is admitted"
+  else bad "1c ADMITTED:$admitted"; fi
+else void "1c the control CR is refused too, so the refusals above prove nothing (1c.log)"; fi
+
 # ---- 4: drift, both kinds ---------------------------------------------------------------------------------
 si POST /_untag '{"api":"cinder","type":"volumes","id":"vol-1","key":"owner"}' >/dev/null
 if wait_until "$RESYNC_BOUND" "owner restored" owner_back; then ok "4a a key removed by hand is restored"

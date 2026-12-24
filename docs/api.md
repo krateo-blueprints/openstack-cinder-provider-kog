@@ -73,8 +73,8 @@ One metadata key of one volume, `blockstorage.openstack.krateo.io/v3-0`. Source:
 
 | spec | |
 |------|---|
-| `volume_id` | The volume's id, for example a `Volume`'s `status.volume.id`. Immutable. |
-| `key` | The key. Letters, digits, space and `-_:.`, 1 to 255 characters (Cinder's own pattern, without `/`, because the key is part of the URL). Immutable: a different key is a different CR. |
+| `volume_id` | The volume's id, for example a `Volume`'s `status.volume.id`: letters, digits and `-`. Immutable. |
+| `key` | The key. Letters, digits and `-_:.`, 1 to 255 characters, and not `.` or `..`. Cinder also allows a space and `/`, but the key is the last segment of the URL path: these need escaping there, and `.`/`..` are dot segments an HTTP client resolves (`.../metadata/..` would address the volume itself). Immutable: a different key is a different CR. |
 | `value` | A string of at most 255 characters. Changing it updates the key in place. |
 
 | Verb | Call |
