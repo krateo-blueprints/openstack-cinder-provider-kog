@@ -103,4 +103,4 @@ There is no status field: the observe is reshaped by a transform, so the CR's st
 ## The Composition kind
 
 Registering `compositiondefinition.yaml` serves `composition.krateo.io/v<version with dashes>`, Kind
-`OpenstackCinderProviderKog` (chart 0.1.0 serves `v0-1-0`). Its `spec` is the chart's values.
+`OpenstackCinderProviderKog` (chart 0.2.0 serves `v0-2-0`). Its `spec` is the chart's values.
