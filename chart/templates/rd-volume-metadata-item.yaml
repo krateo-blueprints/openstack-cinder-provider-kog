@@ -24,7 +24,8 @@ spec:
       - action: create
         method: PUT
         path: /volumes/{volume_id}/metadata/{key}
-        successCodes: [200]
+        successCodes:
+          - 200
         fieldMapping:
           - inPath: volume_id
             inCustomResource: spec.volume_id
@@ -45,7 +46,8 @@ spec:
       - action: update
         method: PUT
         path: /volumes/{volume_id}/metadata/{key}
-        successCodes: [200]
+        successCodes:
+          - 200
         fieldMapping:
           - inPath: volume_id
             inCustomResource: spec.volume_id
@@ -56,7 +58,8 @@ spec:
       - action: delete
         method: DELETE
         path: /volumes/{volume_id}/metadata/{key}
-        successCodes: [200]
+        successCodes:
+          - 200
         fieldMapping:
           - inPath: volume_id
             inCustomResource: spec.volume_id
