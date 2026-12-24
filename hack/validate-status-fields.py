@@ -27,6 +27,9 @@ shipped cannot be removed without making `helm upgrade` fail for every existing 
 entry must name a reason, and an entry that starts resolving fails the check, so the list can
 only shrink.
 
+An observe verb with a responseTransform cannot be walked statically (the transform reshapes the body
+before status is populated), so such a RestDefinition must declare no status field, and passes when it does.
+
 Exit 1 on any unresolvable field, on a stale KNOWN_ABSENT entry, or if no RestDefinition was
 rendered at all (a gate with no input must not pass).
 """
@@ -141,6 +144,20 @@ def main(chart):
             schema = findby_item(doc, response_schema(doc, observe), observe.get("itemsPath", ""))
         else:
             failures.append("%s: no get or findby verb, so no status field can ever be populated" % name)
+            continue
+
+        # A responseTransform rewrites the body before status is populated, so the document's response
+        # schema is no longer what the status paths are read from, and this static walk cannot prove a
+        # field. Such a RestDefinition must declare no status field; its behaviour is measured on a cluster
+        # instead (hack/tag-standin for VolumeMetadataItem).
+        if observe.get("responseTransform"):
+            fields = list(res.get("identifiers", [])) + list(res.get("additionalStatusFields", []))
+            if fields:
+                failures.append(
+                    "%s: the %s verb has a responseTransform, so status.%s cannot be checked against the document "
+                    "-- declare no status field" % (name, observe["action"], ", status.".join(dict.fromkeys(fields))))
+            else:
+                print("ok            %s  (observe has a responseTransform; no status field declared)" % name)
             continue
 
         # The observe verb's response fieldMappings (inResponse -> inCustomResource). A destination

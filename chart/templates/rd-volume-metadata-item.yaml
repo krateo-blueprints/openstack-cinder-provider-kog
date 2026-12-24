@@ -1,0 +1,65 @@
+{{- if .Values.restdefinitions.volume_metadata_item.enabled }}
+{{- /*
+  ONE metadata key on ONE Cinder volume (spec.volume_id, spec.key, spec.value). It writes and removes only its
+  own key, so keys set by anyone else on the same volume are left alone; this is the kind a platform uses to
+  copy its tags onto volumes. Do not also manage the same key through a volume's own metadata map.
+
+  - get:    GET .../metadata/{key}. 404 reads as absent. The responseTransform flattens Cinder's
+            {"meta": {"<key>": "<value>"}} to {key, value}, so a value changed by hand is drift.
+  - create, update: PUT .../metadata/{key}. The requestTransform builds {"meta": {"<key>": "<value>"}}.
+  - delete: DELETE .../metadata/{key} (200). A 404 means the key or the volume is already gone.
+*/}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-volume-metadata-item
+  labels:
+    {{- include "openstack-cinder-provider-kog.labels" . | nindent 4 }}
+spec:
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-volume-metadata-item/volume-metadata-item.yaml
+  resourceGroup: {{ .Values.restdefinitions.volume_metadata_item.resourceGroup }}
+  resource:
+    kind: {{ .Values.restdefinitions.volume_metadata_item.resourceKind }}
+    verbsDescription:
+      - action: create
+        method: PUT
+        path: /volumes/{volume_id}/metadata/{key}
+        successCodes: [200]
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: spec.volume_id
+          - inPath: key
+            inCustomResource: spec.key
+        requestTransform:
+          inline: '{meta: {(.key): .value}}'
+      - action: get
+        method: GET
+        path: /volumes/{volume_id}/metadata/{key}
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: spec.volume_id
+          - inPath: key
+            inCustomResource: spec.key
+        responseTransform:
+          inline: '(.meta // {}) | to_entries | if length == 1 then {key: .[0].key, value: .[0].value} else {} end'
+      - action: update
+        method: PUT
+        path: /volumes/{volume_id}/metadata/{key}
+        successCodes: [200]
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: spec.volume_id
+          - inPath: key
+            inCustomResource: spec.key
+        requestTransform:
+          inline: '{meta: {(.key): .value}}'
+      - action: delete
+        method: DELETE
+        path: /volumes/{volume_id}/metadata/{key}
+        successCodes: [200]
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: spec.volume_id
+          - inPath: key
+            inCustomResource: spec.key
+{{- end }}

@@ -28,6 +28,27 @@
               "default": "Volume"
             }
           }
+        },
+        "volume_metadata_item": {
+          "type": "object",
+          "description": "One metadata key of one Cinder volume: PUT, GET and DELETE /volumes/{volume_id}/metadata/{key}. Writes and removes only its own key; every other key on the volume is left alone.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Generate the RestDefinition (and CRD) for single volume metadata items.",
+              "default": true
+            },
+            "resourceGroup": {
+              "type": "string",
+              "description": "API group of the generated VolumeMetadataItem and VolumeMetadataItemConfiguration CRDs.",
+              "default": "blockstorage.openstack.krateo.io"
+            },
+            "resourceKind": {
+              "type": "string",
+              "description": "Kind of the generated CRD.",
+              "default": "VolumeMetadataItem"
+            }
+          }
         }
       }
     },
