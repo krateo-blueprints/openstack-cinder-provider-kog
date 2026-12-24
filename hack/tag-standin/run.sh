@@ -132,10 +132,15 @@ for i in $(seq 1 60); do kubectl get crd "$PLURAL.$GROUP" >/dev/null 2>&1 && bre
 kubectl wait --for=condition=Established "crd/$PLURAL.$GROUP" --timeout=180s >/dev/null 2>&1 \
   || void "the generated CRD $PLURAL.$GROUP never appeared"
 kubectl get crd "$PLURAL.$GROUP" -o json > "$OUT/crd.json"
+# The Configuration CRD is generated separately and can be served later than the kind's: wait for it too, or the
+# apply below races it (run 51582854883: "Resource kind ...Configuration not found").
+CFGCRD=$(echo "$KIND" | tr 'A-Z' 'a-z')configurations.$GROUP
+for i in $(seq 1 60); do kubectl get crd "$CFGCRD" >/dev/null 2>&1 && break; sleep 5; done
+kubectl wait --for=condition=Established "crd/$CFGCRD" --timeout=180s >/dev/null 2>&1 || void "the generated CRD $CFGCRD never appeared"
 VER=$(python3 -c 'import json,sys; print([v["name"] for v in json.load(open(sys.argv[1]))["spec"]["versions"] if v.get("served")][0])' "$OUT/crd.json")
 
 k create secret generic tag-standin-token --from-literal=token=stand-in-not-a-credential --dry-run=client -o yaml | k apply -f - >/dev/null
-cat <<EOF | k apply -f - >/dev/null || void "could not create the ${KIND}Configuration"
+cfg() { cat <<EOF
 apiVersion: $GROUP/v1alpha1
 kind: ${KIND}Configuration
 metadata: {name: tag-standin}
@@ -144,6 +149,12 @@ spec:
     bearer:
       tokenRef: {name: tag-standin-token, namespace: $NS, key: token}
 EOF
+}
+cfg_ok=""
+for i in 1 2 3 4 5 6; do  # Established can precede API discovery by a few seconds
+  if cfg | k apply -f - >"$OUT/cfg.log" 2>&1; then cfg_ok=1; break; fi; sleep 5
+done
+[ -n "$cfg_ok" ] || void "could not create the ${KIND}Configuration ($(head -c 300 "$OUT/cfg.log"))"
 
 itemcr() { # itemcr <name> <volume> <key> <value>
   cat <<EOF
