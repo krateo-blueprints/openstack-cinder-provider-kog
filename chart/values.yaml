@@ -17,6 +17,13 @@ restdefinitions:
     # spec has a property named `volume`. hack/render-check.py renders this Kind through
     # oasgen-provider's own generator in CI, so a Kind that collides with that property fails there.
     resourceKind: Volume
+  # ONE metadata key on one volume (PUT/GET/DELETE /volumes/{volume_id}/metadata/{key}): spec.volume_id,
+  # spec.key and spec.value. Writes and removes only its own key and leaves every other key alone, so a platform
+  # can copy its tags onto volumes that other people also label. One CR per key.
+  volume_metadata_item:
+    enabled: true
+    resourceGroup: blockstorage.openstack.krateo.io
+    resourceKind: VolumeMetadataItem
 
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). The generated controller sends
 # plain HTTP here; the proxy adds a fresh X-Auth-Token and forwards to the block-storage endpoint.

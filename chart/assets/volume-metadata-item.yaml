@@ -1,0 +1,134 @@
+openapi: 3.0.3
+info:
+  title: OpenStack Block Storage (Cinder) v3 - one metadata item of one volume (KOG subset)
+  description: |
+    Hand-curated OpenAPI 3.0 subset of the Cinder block-storage v3 API for ONE metadata key of ONE
+    volume. Read from cinder master (1b1cc8309f1f4f4cd52fa7dc81d78b9cd6dadde1) and the Block Storage API
+    v3 reference (api-ref/source/v3/volumes-v3-volumes.inc):
+
+      - PUT    /volumes/{volume_id}/metadata/{key}   body {"meta": {"<key>": "<value>"}}  200, the same back
+      - GET    /volumes/{volume_id}/metadata/{key}   200 {"meta": {"<key>": "<value>"}}, 404 if unset
+      - DELETE /volumes/{volume_id}/metadata/{key}   200, no body; 404 if unset
+
+    The PUT changes only that key (cinder/api/v3/volume_metadata.py VolumeMetadataController.update calls
+    _update_volume_metadata with delete=False), and DELETE removes only that key, so every other key on the
+    volume, whoever set it, is left alone. The whole-map calls (PUT/POST .../metadata) are not used.
+
+    Paths are relative to the project-less v3 root, like volume.yaml. No microversion header is sent: at
+    3.0 Cinder does not apply If-Match etags to metadata (mv.ETAGS is 3.42).
+
+    The body's key is a dynamic property name ({"meta": {"<key>": ...}}), which a CRD cannot carry as a
+    fixed field. So the spec is flat (spec.volume_id, spec.key, spec.value) and the RestDefinition reshapes
+    it: a requestTransform builds the meta object, and a responseTransform flattens the answer back to
+    {key, value} for the drift compare. Cinder refuses a body whose key differs from the path's, or with
+    more than one key (400, "Request body and URI mismatch" / "too many items").
+
+    Limits (cinder/api/validation/parameter_types.py extra_specs, used by the update schema): key matches
+    ^[a-zA-Z0-9-_:. /]{1,255}$ and the value is a string of at most 255. The key travels in the URL path,
+    so this kind accepts a narrower set (see the key property).
+  # The generated CRD is served at a version derived from this string: v3-0.
+  version: "3.0"
+servers:
+  - url: {{ include "openstack-cinder-provider-kog.authBridgeUrl" . }}
+    description: In-cluster Keystone-auth proxy in front of Cinder
+components:
+  # Only makes oasgen-provider generate the VolumeMetadataItemConfiguration CRD; the auth-bridge sends its
+  # own X-Auth-Token.
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    # The flat shape the CR carries. The requestTransform turns it into Cinder's {"meta": {key: value}}.
+    MetadataItem:
+      type: object
+      required:
+        - key
+        - value
+      properties:
+        key:
+          type: string
+          description: >-
+            The metadata key: letters, digits and "-_:.", 1 to 255 characters, and not "." or "..". Cinder also
+            allows a space and "/", but the key is the last segment of the URL path, so this kind accepts only
+            characters that need no escaping there, and refuses the two dot segments, which an HTTP client
+            resolves (".../metadata/.." would address the volume itself). Immutable; a different key is a
+            different CR.
+          minLength: 1
+          maxLength: 255
+          pattern: '^[a-zA-Z0-9_:.-]{1,255}$'
+          x-kubernetes-validations:
+            - rule: "self != '.' && self != '..'"
+              message: "key must not be '.' or '..': as a URL path segment it would address another object"
+            - rule: "self == oldSelf"
+              message: "key is immutable: create a CR for the other key"
+        value:
+          type: string
+          description: The value. Changing it updates the key in place.
+          maxLength: 255
+    # Cinder's own answer to GET and PUT. cinder/api/v3/volume_metadata.py show and update.
+    MetadataItemResponse:
+      type: object
+      properties:
+        meta:
+          type: object
+          additionalProperties:
+            type: string
+paths:
+  /volumes/{volume_id}/metadata/{key}:
+    parameters:
+      - name: volume_id
+        in: path
+        required: true
+        description: >-
+          The ID of the volume, for example a Volume's status.volume.id: letters, digits and "-" (a Cinder id
+          is a UUID). Immutable.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^[A-Za-z0-9-]+$'
+          x-kubernetes-validations:
+            - rule: "self == oldSelf"
+              message: "volume_id is immutable: create another CR for another volume"
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: showVolumeMetadataItem
+      summary: Show one metadata item of a volume
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataItemResponse'
+        '404':
+          description: The key is not set, or the volume does not exist (VolumeMetadataNotFound / VolumeNotFound).
+    put:
+      operationId: updateVolumeMetadataItem
+      summary: Set one metadata item of a volume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataItem'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataItemResponse'
+    delete:
+      operationId: deleteVolumeMetadataItem
+      summary: Delete one metadata item of a volume
+      responses:
+        '200':
+          description: OK, no body
+        '404':
+          description: The key is not set, or the volume does not exist.

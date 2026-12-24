@@ -1,0 +1,11 @@
+{{- if .Values.restdefinitions.volume_metadata_item.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-volume-metadata-item
+  labels:
+    {{- include "openstack-cinder-provider-kog.labels" . | nindent 4 }}
+data:
+  volume-metadata-item.yaml: |
+{{ tpl (.Files.Get "assets/volume-metadata-item.yaml") . | indent 4 }}
+{{- end }}

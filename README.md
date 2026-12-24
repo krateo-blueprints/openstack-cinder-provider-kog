@@ -15,6 +15,7 @@ for the kind. There is no hand-written controller and no image of its own.
 | Kind | Cinder API | Verbs |
 |------|------------|-------|
 | `Volume` (`blockstorage.openstack.krateo.io/v3-0`) | `POST /volumes`, `GET` and `DELETE /volumes/{volume_id}` | create, get, delete |
+| `VolumeMetadataItem` (`blockstorage.openstack.krateo.io/v3-0`) | `PUT`, `GET` and `DELETE /volumes/{volume_id}/metadata/{key}` | create, get, update, delete |
 
 - **Spec:** `spec.volume.size` (GiB, required), `name`, `description`, `imageRef` (makes the volume
   bootable), `volume_type`, `availability_zone`.
@@ -22,6 +23,10 @@ for the kind. There is no hand-written controller and no image of its own.
   `availability_zone`, `name`.
 - **No update verb.** Cinder's update accepts only name, description and metadata, and the controller
   would send the whole `spec.volume`. [docs/overview.md](docs/overview.md) explains it.
+- **One metadata key per `VolumeMetadataItem`** (`spec.volume_id`, `spec.key`, `spec.value`). It writes
+  and removes only its own key; every other key on the volume, whoever set it, is left alone. This is how a
+  platform copies its tags onto volumes: the platform's keys are managed **only** through
+  `VolumeMetadataItem`, one CR per key. See [docs/api.md](docs/api.md#volumemetadataitem).
 - **Ready means the volume exists**, not that it is `available`. Wait for
   `status.volume.status == available` before you boot from it or attach it.
 
@@ -40,7 +45,7 @@ On krateo-openstack-blueprint, set `kogCredentials.enabled: true`. Keystone then
 
 ```bash
 helm upgrade --install openstack-cinder-provider-kog \
-  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.1.0 \
+  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.0 \
   -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
 

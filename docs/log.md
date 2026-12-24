@@ -13,6 +13,17 @@ timestamp: 2026-11-25T00:00:00Z
 
 Release notes live in GitHub Releases.
 
+## 0.2.0: `VolumeMetadataItem`, one metadata key per CR (#12)
+
+- **Why:** a platform copies its tags (cost centre, owner, environment) onto volumes that other people also label.
+  The volume's own metadata map would replace every key on update, so it cannot leave other keys alone.
+- **What:** a new kind on Cinder's per-key endpoints (`PUT`/`GET`/`DELETE /volumes/{volume_id}/metadata/{key}`); a
+  requestTransform builds `{"meta": {key: value}}`, a responseTransform flattens the answer for the drift compare.
+  The key accepts letters, digits and `-_:.`, never `.` or `..` (a URL path segment an HTTP client would resolve,
+  found in review). A minor bump: a new kind, `Volume` is unchanged.
+- **Measured:** against a stateful stand-in at oasgen-provider 1.18.0 (`hack/tag-standin`) and on a real
+  OpenStack (openstack-neutron-operator-kog `hack/tag-proof`).
+
 ## 2026-11-25: pre-releases
 
 - **Why:** run B must install an untagged commit through the normal CompositionDefinition path, and release-oci cannot:
