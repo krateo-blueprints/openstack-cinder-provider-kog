@@ -40,8 +40,8 @@
             },
             "resourceGroup": {
               "type": "string",
-              "description": "API group of the generated VolumeMetadataItem and VolumeMetadataItemConfiguration CRDs.",
-              "default": "blockstorage.openstack.krateo.io"
+              "description": "API group of the generated VolumeMetadataItem and VolumeMetadataItemConfiguration CRDs. Empty (the default) means the group of restdefinitions.volume, so an installation upgraded from a chart without this kind gets its own group, not the default one: the group cannot change once the CRD is generated.",
+              "default": ""
             },
             "resourceKind": {
               "type": "string",
