@@ -13,6 +13,17 @@ timestamp: 2026-11-25T00:00:00Z
 
 Release notes live in GitHub Releases.
 
+## 0.2.1: an upgrade from 0.1.x keeps the installation's own API group (#14)
+
+`restdefinitions.volume_metadata_item.resourceGroup` is empty by default now, which means the group of `volume`. With 0.2.0 an
+installation with its own groups could end up with `VolumeMetadataItem` in `blockstorage.openstack.krateo.io` and stay at
+`ResourceGroup is immutable`. The CRDs themselves don't change.
+
+- An installation that installed 0.2.0 with its own group for `volume` and none for `volume_metadata_item` keeps
+  `VolumeMetadataItem` in `blockstorage.openstack.krateo.io`; the upgrade is clean, and the kind does not move.
+- An installation that is already stuck at `ResourceGroup is immutable` is not repaired by the upgrade.
+- To go back to 0.1.x, delete the `VolumeMetadataItem` objects first.
+
 ## 0.2.0: `VolumeMetadataItem`, one metadata key per CR (#12)
 
 - **Why:** a platform copies its tags (cost centre, owner, environment) onto volumes that other people also label.

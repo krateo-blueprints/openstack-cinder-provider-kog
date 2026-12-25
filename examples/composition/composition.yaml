@@ -5,14 +5,14 @@
 # examples/bootable-volume).
 #
 # apiVersion and Kind come from the CompositionDefinition (compositiondefinition.yaml): group
-# composition.krateo.io, version from the chart version (0.2.0 -> v0-2-0), Kind from the CD name
+# composition.krateo.io, version from the chart version (0.2.1 -> v0-2-1), Kind from the CD name
 # without hyphens (openstack-cinder-provider-kog -> OpenstackCinderProviderKog).
 # hack/release-preflight refuses a release whose version this file does not name.
 #
 # Prerequisite: a Secret with key clouds.yaml in this namespace. On krateo-openstack-blueprint with
 # kogCredentials.enabled it is openstack-kog-clouds, in the Openstack release's namespace.
 ---
-apiVersion: composition.krateo.io/v0-2-0
+apiVersion: composition.krateo.io/v0-2-1
 kind: OpenstackCinderProviderKog
 metadata:
   name: openstack-cinder-provider-kog
