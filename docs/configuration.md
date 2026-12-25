@@ -22,6 +22,7 @@ field of the Composition's `spec`.
 | `restdefinitions.volume.enabled` | `true` | Render the Volume RestDefinition and its OpenAPI ConfigMap. |
 | `restdefinitions.volume.resourceGroup` | `blockstorage.openstack.krateo.io` | API group of the generated CRDs. |
 | `restdefinitions.volume.resourceKind` | `Volume` | Kind of the generated CRD. |
+| `restdefinitions.volume_metadata_item.resourceGroup` | `""` | API group of the VolumeMetadataItem CRDs. Empty means `restdefinitions.volume.resourceGroup`: the kind arrived in 0.2.0, and an installation upgraded from 0.1.x renders the new chart once with its old values, which name no group for it. A fixed default put it in the default group on that render, the group cannot change once the CRD is generated, and the upgrade failed on every retry. An explicit value still wins; an installation that already went through the failed upgrade is not repaired by this. |
 | `authBridge.enabled` | `true` | Deploy the proxy (Deployment, Service, script ConfigMap). The document's server URL points at it, so turning it off leaves the controller with nothing to call. |
 | `authBridge.replicaCount` | `1` | Proxy replicas. It is stateless. |
 | `authBridge.cloudsSecret` | `cinder-clouds` | Secret with key `clouds.yaml`, in the release namespace. |

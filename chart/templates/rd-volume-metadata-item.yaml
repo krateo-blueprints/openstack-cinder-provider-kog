@@ -17,7 +17,8 @@ metadata:
     {{- include "openstack-cinder-provider-kog.labels" . | nindent 4 }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-volume-metadata-item/volume-metadata-item.yaml
-  resourceGroup: {{ .Values.restdefinitions.volume_metadata_item.resourceGroup }}
+  {{- /* Empty means volume's group: see the comment on restdefinitions.volume_metadata_item.resourceGroup in values.yaml. */}}
+  resourceGroup: {{ .Values.restdefinitions.volume_metadata_item.resourceGroup | default .Values.restdefinitions.volume.resourceGroup }}
   resource:
     kind: {{ .Values.restdefinitions.volume_metadata_item.resourceKind }}
     verbsDescription:

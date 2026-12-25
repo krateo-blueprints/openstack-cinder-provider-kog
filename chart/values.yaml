@@ -22,7 +22,12 @@ restdefinitions:
   # can copy its tags onto volumes that other people also label. One CR per key.
   volume_metadata_item:
     enabled: true
-    resourceGroup: blockstorage.openstack.krateo.io
+    # EMPTY ON PURPOSE: the group of `volume` is used. This kind arrived in 0.2.0, after installations that set
+    # every kind's group already existed. Upgrading such an installation renders the new chart once with its OLD
+    # values, which say nothing about this kind; a fixed default here created it in the default group, the group
+    # cannot change once the CRD is generated, and the upgrade then failed for good. Following `volume` gives it
+    # the installation's own group on that first render. Set a group here only to put this kind somewhere else.
+    resourceGroup: ""
     resourceKind: VolumeMetadataItem
 
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). The generated controller sends
