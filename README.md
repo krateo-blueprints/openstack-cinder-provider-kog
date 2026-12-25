@@ -45,7 +45,7 @@ On krateo-openstack-blueprint, set `kogCredentials.enabled: true`. Keystone then
 
 ```bash
 helm upgrade --install openstack-cinder-provider-kog \
-  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.0 \
+  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.1 \
   -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
 

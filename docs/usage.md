@@ -31,7 +31,7 @@ into valid-looking CRDs. **No cluster has run it yet.** The first live run is kr
 
 ```console
 $ helm upgrade --install openstack-cinder-provider-kog \
-    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.0 \
+    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.1 \
     -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
 
