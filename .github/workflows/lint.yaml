@@ -20,14 +20,14 @@ jobs:
   pinned-uses:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@5825f8963e30193120c0460f6c6f31b596bf1ed8 # 1.13.2
+    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
 
   # REPOSITORY.md R1-R8: name, chart/ layout, chart name, CHART_VERSION, shared release, LICENSE,
   # README, Dependabot, docs bundle, shared checks.
   repository-standard:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@5825f8963e30193120c0460f6c6f31b596bf1ed8 # 1.13.2
+    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
 
   lint-docs:
     uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@f4979a8c9bbc823669f53aa2786fcb60988211f7 # 3.10.8
@@ -134,10 +134,12 @@ jobs:
           fi
           echo "release-preflight accepts ${v} and refuses 99.0.0"
 
-      # Gating. prerelease.yaml reaches GHCR only: dispatch only, exactly contents: read + packages: write, no
-      # reusable workflow, no secret but GITHUB_TOKEN, no index, release or tag step; the pre-release shape checked
-      # before the push; the CompositionDefinition and examples stamped to agree. Then the version table, derive in a
-      # throwaway repository, and loosened and mutated copies, each of which must be caught.
+      # Gating. prerelease.yaml reaches GHCR only: dispatch only, exactly contents: read + packages: write, ONE
+      # reusable-workflow call, to release-oci at release-oci.yaml's pin with its inputs, index_channel none and a
+      # literal true/false dry_run, no secret, no index, release or tag step; the ref resolved once and resolved_sha
+      # asserted; the CompositionDefinition and examples stamped to agree. Then the version table, derive in a
+      # throwaway repository, hack/release-preflight with and without ALLOW_PRERELEASE, and loosened and mutated
+      # copies, each of which must be caught.
       - name: A pre-release reaches GHCR only (hack/validate-prerelease-channel.py)
         run: python3 hack/validate-prerelease-channel.py .
 
