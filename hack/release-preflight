@@ -1,18 +1,32 @@
 #!/bin/sh
 # Release preflight for openstack-cinder-provider-kog. The org-standard reusable workflow
-# krateo-blueprints/charts release-preflight.yaml (which release-oci 2.1.0 calls) runs this with the version being
+# krateo-blueprints/charts release-preflight.yaml (which the shared release-oci calls) runs this with the version being
 # released as $1, before anything is published (PUBLISHING.md rule 12); a non-zero exit refuses the release.
 #
 # Checks:
 #   - the version is plain X.Y.Z (hack/release-version.sh, the one place the shapes are decided): a pre-release
-#     version (X.Y.Z-main.g<sha7>, published to GHCR only by prerelease.yaml) can never be released by a tag;
+#     version (X.Y.Z-main.g<sha7>) can never be released by a tag;
 #   - every example Composition names composition.krateo.io/v<version with dots as dashes>
 #     (nothing stamps examples/, so the bump is by hand; see hack/validate-example-versions.py).
+#
+# ONE EXCEPTION, for prerelease.yaml. It pushes through the same shared release-oci, with index_channel none, and
+# release-oci runs this hook with the pre-release version. The shared step that runs it exports ALLOW_PRERELEASE,
+# which is "true" exactly when release-oci's index_channel is none (the version is never indexed) and "false"
+# otherwise. Only then is a version of the PRE-RELEASE shape (X.Y.Z-main.g<sha7> or -dev.g<sha7>, checked by
+# hack/release-version.sh) accepted. The examples are not compared for it: they name the release the pre-release
+# precedes, and prerelease.yaml restamps them in its artifact. Anything else, and every version when
+# ALLOW_PRERELEASE is unset or not "true" (a tag release, release-oci.yaml's dispatch, a run by hand), takes the
+# release checks above. A shared step that stops exporting it fails CLOSED: pre-releases are refused, releases are
+# unchanged. hack/validate-prerelease-channel.py runs this file both ways.
 set -eu
 if [ "$#" -ne 1 ] || [ -z "$1" ]; then
   echo "usage: $0 <version>" >&2
   exit 2
 fi
 cd "$(dirname "$0")/.."
+if [ "${ALLOW_PRERELEASE:-false}" = "true" ] && bash hack/release-version.sh check prerelease "$1" 2>/dev/null; then
+  echo "pre-release $1 accepted: ALLOW_PRERELEASE=true (release-oci index_channel none, never indexed); examples are restamped by prerelease.yaml, not compared here"
+  exit 0
+fi
 bash hack/release-version.sh check release "$1"
 python3 hack/validate-example-versions.py "$1" examples
