@@ -27,7 +27,7 @@ sources:
 maintainers:
   - name: krateo
 # The org-controlled logo URL the other OpenStack KOGs use (see openstack-nova-operator-kog's Chart.yaml).
-icon: https://raw.githubusercontent.com/krateo-platformops/.github/main/brand/logo.svg
+icon: https://raw.githubusercontent.com/krateo-platformops/.github/f3ec1b9a1b91c76c58a4957a17c19a72c1e852f1/brand/logo.svg
 annotations:
   krateo.io/category: storage
   krateo.io/display-name: OpenStack Cinder KOG
