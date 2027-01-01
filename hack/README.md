@@ -7,6 +7,7 @@ same run.
 | Script | What it refuses | Origin |
 |---|---|---|
 | `validate-create-returns-get-id.py` | a get, delete, update or findby parameter read from `status.<P>` when `P` is not a status field, or when any success response of the create lacks `P`. It then removes each `P` from the real create response and requires a refusal. | new here; the orphan shape nova-kog measured at oasgen 0.74.0 |
+| `validate-kept-configmaps.py` | a kind added after 0.1.0 whose OpenAPI ConfigMap lacks `helm.sh/resource-policy: keep`: going back to a chart without the kind would remove it, and the objects still there could never finish deleting. Plants its own faults in the same run | new here |
 | `check-yaml-block-style.py` | inline `{ }` or `[ ]` in committed YAML, in the chart's render, in the OpenAPI asset, and in docs' yaml blocks | new here |
 | `validate-status-fields.py` | an identifier or additionalStatusField the observe response cannot carry | openstack-glance-operator-kog `1b3ab13`, unchanged |
 | `validate-findby-identifiers.py` | a findby that cannot match, and a spec-addressed get that cannot say "absent". Volume has no findby; it runs for the kind that gains one. It reads the oasgen-provider minimum from the README. | openstack-glance-operator-kog `1b3ab13`, unchanged |
