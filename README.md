@@ -45,7 +45,7 @@ On krateo-openstack-blueprint, set `kogCredentials.enabled: true`. Keystone then
 
 ```bash
 helm upgrade --install openstack-cinder-provider-kog \
-  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.1 \
+  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.2 \
   -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
 
@@ -75,6 +75,26 @@ authBridge:
   serviceType: block-storage
   upstreamEndpoint: ""
 ```
+
+## Going back a version, and uninstalling
+
+Delete the `VolumeMetadataItem` objects first and wait until they are gone; then go back to a chart before 0.2.0, or
+uninstall. If you went back with some still there, delete them before you go forward again: the kind's
+`RestDefinition` is already being deleted and goes away with the last object.
+
+**One ConfigMap stays on purpose:** `<release>-volume-metadata-item`, the OpenAPI document of `VolumeMetadataItem`. The controller needs
+it to delete the objects that are still there, so Helm leaves it in place (`helm.sh/resource-policy: keep`) when you
+go back to a chart before 0.2.0, switch the kind off, or uninstall. It holds no credential and runs nothing. The
+same release takes it over when it has the kind again; an install under another name or in another namespace is not
+affected. Once no `VolumeMetadataItem` is left, remove it:
+
+```bash
+kubectl -n <namespace> get configmap -l app.kubernetes.io/name=openstack-cinder-provider-kog   # what is there
+kubectl -n <namespace> delete configmap <release>-volume-metadata-item
+```
+
+Versions 0.2.0 and 0.2.1 do not have this. Before going back from one of them, set it on the installed ConfigMap:
+`kubectl -n <namespace> annotate configmap <release>-volume-metadata-item helm.sh/resource-policy=keep`.
 
 ## Project-less URLs: `/v3/volumes`, not `/v3/{project_id}/volumes`
 

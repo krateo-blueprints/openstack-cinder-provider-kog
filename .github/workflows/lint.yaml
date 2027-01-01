@@ -100,6 +100,11 @@ jobs:
             --set restdefinitions.volume_metadata_item.resourceGroup=other.example.io
           exit $fail
 
+      # Gating. Going back to a chart without a kind removes the kind's ConfigMap, which the controller needs to
+      # delete the objects still there. Every kind added after 0.1.0 must have it kept; plants its own faults.
+      - name: a kind added later keeps its OpenAPI ConfigMap on a way back (hack/validate-kept-configmaps.py)
+        run: python3 hack/validate-kept-configmaps.py chart
+
       # Gating. No inline { } or [ ] anywhere: committed YAML, the render, the OpenAPI asset, docs blocks.
       - name: YAML is block style (hack/check-yaml-block-style.py)
         run: python3 hack/check-yaml-block-style.py "$RUNNER_TEMP/render.yaml" .

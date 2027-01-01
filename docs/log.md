@@ -13,6 +13,17 @@ timestamp: 2026-11-25T00:00:00Z
 
 Release notes live in GitHub Releases.
 
+## 0.2.2: the ConfigMap of `VolumeMetadataItem` survives going back a version
+
+- **Why:** going back to a chart before 0.2.0 while `VolumeMetadataItem` objects exist left them in deletion for good
+  (`configmaps "<release>-volume-metadata-item" not found`). The older chart does not have the kind, so Helm removed its ConfigMap,
+  and the controller reads that document for the delete call. Everything else the delete needs stays: oasgen-provider
+  holds the RestDefinition, the CRD, the controller and its rights until the last object is gone, and the auth-bridge,
+  the credentials and the `VolumeMetadataItemConfiguration` belong to both versions or to the installation.
+- **What:** `helm.sh/resource-policy: keep` on that ConfigMap. It also stays after an uninstall; the README says how to
+  remove it. The kind, its CRD and the calls to OpenStack do not change.
+- **Gate:** `hack/validate-kept-configmaps.py` refuses a kind added after 0.1.0 whose ConfigMap is not kept.
+
 ## 0.2.1: an upgrade from 0.1.x keeps the installation's own API group (#14)
 
 `restdefinitions.volume_metadata_item.resourceGroup` is empty by default now, which means the group of `volume`. With 0.2.0 an
