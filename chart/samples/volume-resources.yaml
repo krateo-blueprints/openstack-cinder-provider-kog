@@ -1,10 +1,7 @@
 # Sample Cinder CRs, for a release installed in namespace openstack.
 #
-# The VolumeConfiguration needs a token Secret because the OpenAPI document declares a bearer scheme.
-# The auth-bridge drops that header and adds its own Keystone token, so the value is never used and is
-# not a credential:
-#   kubectl -n openstack create secret generic cinder-kog-unused-token \
-#     --from-literal=token=unused-the-auth-bridge-sends-the-keystone-token
+# The VolumeConfiguration names the caller's token of the auth-bridge, not a Keystone token. The chart makes the
+# Secret when it is installed with authBridge.callerToken.secretName=cinder-kog-token
 ---
 apiVersion: blockstorage.openstack.krateo.io/v1alpha1
 kind: VolumeConfiguration
@@ -15,7 +12,7 @@ spec:
   authentication:
     bearer:
       tokenRef:
-        name: cinder-kog-unused-token
+        name: cinder-kog-token
         namespace: openstack
         key: token
 ---

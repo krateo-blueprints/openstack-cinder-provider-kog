@@ -22,11 +22,11 @@ spec:
     # NO FINDBY, like glance-kog's Image and nova-kog's Instance. Cinder volume names are not unique,
     # so a findby by name could adopt another volume of the same name.
     #
-    # NO UPDATE VERB. Cinder's update (PUT /volumes/{id}) accepts only name, description and metadata
-    # and refuses anything else (cinder/api/schemas/volumes.py `update`: additionalProperties false).
-    # rest-dynamic-controller sends spec.volume whole, size and imageRef included, so every update
-    # would be a 400. And a changed size is drift no update could fix. So a spec change after create
-    # shows as a not-up-to-date condition naming the field, and nothing is sent.
+    # UPDATE CHANGES NAME AND DESCRIPTION ONLY. Cinder's PUT /volumes/{id} takes name, description and metadata and
+    # refuses anything else, so the update body (chart/assets/volume.yaml) has the first two. It needs an
+    # oasgen-provider that leaves undeclared fields out of an update (1.1.0 or later): an earlier one sends size too and
+    # Cinder answers 400. compareScope: updatable keeps the create-only fields from reading as drift no update could fix;
+    # vap-create-only.yaml refuses an edit to them.
     #
     # READY MEANS THE VOLUME EXISTS, not that it is usable: the 202 sets Pending, and the first get
     # that answers 200 makes the CR Ready, whatever the volume's status. Wait for
@@ -38,6 +38,7 @@ spec:
     identifiers:
       - volume.id
       - volume.name
+    compareScope: updatable
     additionalStatusFields:
       - volume.status
       - volume.size
@@ -58,6 +59,12 @@ spec:
           - 202
       - action: get
         method: GET
+        path: /volumes/{volume_id}
+        fieldMapping:
+          - inPath: volume_id
+            inCustomResource: status.volume.id
+      - action: update
+        method: PUT
         path: /volumes/{volume_id}
         fieldMapping:
           - inPath: volume_id

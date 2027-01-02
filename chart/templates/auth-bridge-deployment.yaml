@@ -13,10 +13,12 @@ spec:
       app.kubernetes.io/component: auth-bridge
   template:
     metadata:
-      {{- with .Values.authBridge.podAnnotations }}
       annotations:
+        # The proxy script is a ConfigMap: roll the pod when it changes, or an upgrade keeps running the old script.
+        checksum/script: {{ .Files.Get "scripts/openstack-auth-proxy.py" | sha256sum }}
+        {{- with .Values.authBridge.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "openstack-cinder-provider-kog.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: auth-bridge
@@ -39,18 +41,24 @@ spec:
               value: {{ .Values.authBridge.osInterface | quote }}
             - name: UPSTREAM_ENDPOINT
               value: {{ .Values.authBridge.upstreamEndpoint | quote }}
+            - name: CREDENTIAL_RETRY_SECONDS
+              value: {{ .Values.authBridge.credentialRetrySeconds | default 300 | quote }}
+            - name: CALLER_TOKEN_REQUIRED
+              value: {{ if include "openstack-cinder-provider-kog.callerTokenRequired" . }}"true"{{ else }}"false"{{ end }}
+            - name: CALLER_TOKEN_DIR
+              value: /etc/caller-token
             - name: LISTEN_PORT
               value: "8080"
           ports:
             - name: api
               containerPort: 8080
-          # GET / through the proxy is GET <endpoint>/ upstream. On a /v3 endpoint Cinder answers it
-          # with its version document, 200 (cinder stable/2026.1 cinder/api/v3/router.py L167-170).
+          # Served by the proxy itself: ready means serving, independent of Keystone accepting the
+          # credentials (GET /_bridge/auth reports that, 503 while they are rejected).
           readinessProbe:
             httpGet:
-              path: /
+              path: /_bridge/ready
               port: 8080
-            initialDelaySeconds: 8
+            initialDelaySeconds: 3
             periodSeconds: 10
           resources:
             {{- toYaml .Values.authBridge.resources | nindent 12 }}
@@ -60,6 +68,11 @@ spec:
             - name: clouds
               mountPath: /etc/openstack
               readOnly: true
+            {{- if include "openstack-cinder-provider-kog.callerTokenRequired" . }}
+            - name: caller-token
+              mountPath: /etc/caller-token
+              readOnly: true
+            {{- end }}
       volumes:
         - name: script
           configMap:
@@ -67,6 +80,13 @@ spec:
         - name: clouds
           secret:
             secretName: {{ .Values.authBridge.cloudsSecret }}
+        {{- if include "openstack-cinder-provider-kog.callerTokenRequired" . }}
+        # optional: without the Secret the bridge starts and refuses every caller
+        - name: caller-token
+          secret:
+            secretName: {{ include "openstack-cinder-provider-kog.callerTokenSecret" . }}
+            optional: true
+        {{- end }}
       {{- with .Values.authBridge.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

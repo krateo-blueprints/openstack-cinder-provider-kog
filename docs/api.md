@@ -17,7 +17,7 @@ Use fully qualified names with kubectl: `volumes.blockstorage.openstack.krateo.i
 also be called `volumes`.
 
 What follows is the output of oasgen-render 0.80.0 and 0.93.0 for this chart, read on 2026-11-25
-(`hack/render-check.py`). A cluster has not admitted these CRDs yet.
+(`hack/render-check.py`).
 
 ## Volume
 
@@ -37,7 +37,9 @@ What follows is the output of oasgen-render 0.80.0 and 0.93.0 for this chart, re
 | `volume.imageRef` | string, max 255 | no | a Glance image id; makes the volume bootable |
 | `volume.volume_type` | string, max 255 | no | give the name; Cinder reports the type by name |
 | `volume.availability_zone` | string, 1-255 | no | |
+| `X-Openstack-Request-Id` | string, `req-` and a UUID | no | see "Request id" below |
 
+`name` and `description` can be changed; the other fields of `volume` are fixed once the volume exists (`createOnlyPolicy`).
 `spec.volume` is sent whole as the create body, `{"volume": {...}}`.
 
 ### status
@@ -64,7 +66,18 @@ These lists are fixed once installed: oasgen-provider makes `identifiers` immuta
 |---|---|---|
 | create | `POST /volumes` with `{"volume": spec.volume}` | `202` with the volume |
 | get | `GET /volumes/{status.volume.id}` | `200`; `404` means absent |
+| update | `PUT /volumes/{status.volume.id}` with `name` and `description` | `200` with the volume |
 | delete | `DELETE /volumes/{status.volume.id}` | `202`; the CR stays until the get answers `404` |
+
+## Request id
+
+Both kinds have the optional field `spec.X-Openstack-Request-Id`: `req-` followed by a UUID. It is sent as the header of the
+same name with the calls that create, change and delete the resource, and OpenStack records it as the global request id next
+to its own, so those calls can be found in its records. The periodic reads don't carry it. Anyone who may write the object can
+put any id in it: it is a label for finding records, not a proof of who asked.
+
+Set it when you create the object. Added or changed later it is never sent, and the object is not `Ready`
+(`SpecChangeOutsideCompareScope`) until the change is taken back.
 
 ## VolumeMetadataItem
 
@@ -97,10 +110,10 @@ There is no status field: the observe is reshaped by a transform, so the CR's st
 ## VolumeConfiguration
 
 `blockstorage.openstack.krateo.io/v1alpha1`. `spec.authentication.bearer.tokenRef` (`name`, `namespace`,
-`key`, all required). The auth-bridge replaces the header, so the token is never used
-([configuration](configuration.md)).
+`key`, all required). It names the caller's token, which the auth-bridge checks
+([configuration](configuration.md#volumeconfiguration)). `VolumeMetadataItemConfiguration` has the same shape.
 
 ## The Composition kind
 
 Registering `compositiondefinition.yaml` serves `composition.krateo.io/v<version with dashes>`, Kind
-`OpenstackCinderProviderKog` (chart 0.2.2 serves `v0-2-2`). Its `spec` is the chart's values.
+`OpenstackCinderProviderKog` (chart 0.3.0 serves `v0-3-0`). Its `spec` is the chart's values.

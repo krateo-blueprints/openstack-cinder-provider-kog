@@ -1,0 +1,99 @@
+{{- /*
+  An edit Cinder cannot apply is refused, not accepted and lost.
+
+  The update of a volume carries name and description only (chart/assets/volume.yaml). Without this policy an edit to
+  any other field would be accepted here and never reach OpenStack.
+
+  - size, imageRef, volume_type, availability_zone: fixed once the volume exists (status.volume.id is set). Before
+    that, a create that Cinder refused stays correctable. A size may be set to the size the volume HAS
+    (status.volume.size), which corrects an object edited before this policy existed, or a volume extended in Cinder.
+  - name, description: they can't be removed, because a field left out of an update keeps its value in Cinder (an
+    empty description clears it); and they can't start or end with a space, which Cinder removes, so the object would
+    never match the volume and the update would be repeated for ever.
+
+  The first list is exactly the fields the create body has and the update body lacks:
+  hack/validate-create-only-fields.py refuses a difference. Needs ValidatingAdmissionPolicy (GA in Kubernetes 1.30);
+  createOnlyPolicy.enabled=false turns it off.
+*/}}
+{{- if and .Values.createOnlyPolicy.enabled .Values.restdefinitions.volume.enabled }}
+{{- $block := .Values.restdefinitions.volume }}
+{{- $lower := lower $block.resourceKind }}
+{{- $plural := ternary $lower (printf "%ss" $lower) (hasSuffix "s" $lower) }}
+{{- /* Both objects belong to the whole cluster, and two namespaces may have a release of the same name. */}}
+{{- $name := printf "%s.%s-volume-create-only" .Release.Namespace .Release.Name }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "openstack-cinder-provider-kog.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - {{ $block.resourceGroup | quote }}
+        apiVersions:
+          - "*"
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - {{ $plural | quote }}
+  matchConditions:
+    - name: the-object-names-a-volume
+      expression: "has(object.spec) && has(object.spec.volume)"
+  variables:
+    - name: before
+      expression: "oldObject == null || !has(oldObject.spec.volume) ? dyn({}) : dyn(oldObject.spec.volume)"
+    - name: after
+      expression: "dyn(object.spec.volume)"
+    - name: existed
+      expression: "oldObject != null && has(oldObject.status) && has(oldObject.status.volume) && has(oldObject.status.volume.id) && oldObject.status.volume.id != ''"
+  validations:
+    - expression: >-
+        !variables.existed
+        || (('size' in variables.before) == ('size' in variables.after)
+        && (!('size' in variables.before) || variables.before['size'] == variables.after['size']))
+        || ('size' in variables.after && has(oldObject.status.volume.size)
+        && variables.after['size'] == oldObject.status.volume.size)
+      messageExpression: >-
+        "spec.volume.size can't be changed: extending a volume isn't supported. It is "
+        + ('size' in variables.before ? string(variables.before['size']) : "not set")
+        + "; put that back, or delete this object and create a new one."
+      reason: Invalid
+    {{- range $field := list "imageRef" "volume_type" "availability_zone" }}
+    - expression: >-
+        !variables.existed
+        || (('{{ $field }}' in variables.before) == ('{{ $field }}' in variables.after)
+        && (!('{{ $field }}' in variables.before) || variables.before['{{ $field }}'] == variables.after['{{ $field }}']))
+      messageExpression: >-
+        "spec.volume.{{ $field }} can't be changed: OpenStack fixes it when it creates the volume. It is "
+        + ('{{ $field }}' in variables.before ? "'" + string(variables.before['{{ $field }}']) + "'" : "not set")
+        + "; put that back, or delete this object and create a new one."
+      reason: Invalid
+    {{- end }}
+    {{- range $field := list "name" "description" }}
+    - expression: >-
+        !variables.existed || !('{{ $field }}' in variables.before) || '{{ $field }}' in variables.after
+      message: "spec.volume.{{ $field }} can't be removed: a field left out keeps its value in OpenStack. Set the new value, or an empty string to clear it."
+      reason: Invalid
+    - expression: >-
+        !('{{ $field }}' in variables.after)
+        || ('{{ $field }}' in variables.before && variables.before['{{ $field }}'] == variables.after['{{ $field }}'])
+        || string(variables.after['{{ $field }}']).matches('^(\\S([\\s\\S]*\\S)?)?$')
+      message: "spec.volume.{{ $field }} can't start or end with a space: OpenStack removes it."
+      reason: Invalid
+    {{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "openstack-cinder-provider-kog.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions:
+    - Deny
+{{- end }}

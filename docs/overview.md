@@ -27,7 +27,7 @@ Volume CR --> rest-dynamic-controller --HTTP--> auth-bridge --X-Auth-Token--> Ci
 2. oasgen-provider generates two CRDs from them: `Volume` (`blockstorage.openstack.krateo.io/v3-0`)
    and `VolumeConfiguration` (`v1alpha1`). It runs one rest-dynamic-controller for `Volume`.
 3. The controller calls the document's `servers[0].url`, which is the auth-bridge Service.
-4. The auth-bridge logs in to Keystone with `clouds.yaml`, finds the block-storage endpoint in the
+4. The auth-bridge checks the caller's token, logs in to Keystone with `clouds.yaml`, finds the block-storage endpoint in the
    catalog, adds a fresh `X-Auth-Token` and forwards the call.
 
 ## Where the OpenAPI subset comes from
@@ -64,7 +64,7 @@ the status fields are dotted (`status.volume.id`), as in nova-kog's `Instance`. 
 Kind named after its envelope (`Server` with `server`) made an invalid CRD in an older generator. Here
 `Volume` with `volume` renders cleanly: `hack/render-check.py` ran it through oasgen-render 0.80.0 and
 0.93.0 on 2026-11-25, and both gave `spec.volume` as an object with its six properties. That is the
-generator's output; a real apiserver has not admitted it yet. CI repeats the render on every change.
+generator's output. CI repeats the render on every change.
 
 ### Paths without a project id
 
@@ -88,20 +88,25 @@ path against a live Keystone.
 
 ### The auth-bridge is glance-kog's, unchanged
 
-`chart/scripts/openstack-auth-proxy.py` is byte-identical to openstack-glance-operator-kog's at
-`1b3ab13` (sha256 `33c2db8d…2b97c9`). Cinder needs nothing else from it: no microversion header (3.0 is
+`chart/scripts/openstack-auth-proxy.py` is byte-identical to the one of openstack-glance-operator-kog 0.3.0
+(sha256 `609b53d9…bf3f5a88`). Cinder needs nothing else from it: no microversion header (3.0 is
 enough), and the same `X-Auth-Token`. The templates differ only in names, comments and block-style
 YAML. The values differ in their Cinder defaults (`serviceType`, `cloudsSecret`), and the schema refuses an
 `upstreamEndpoint` that does not end in `/v3`.
 
-### No update verb
+### Update: name and description
 
-Cinder's `PUT /volumes/{id}` takes only `name`, `description`, `display_name`, `display_description`
-and `metadata`, with `additionalProperties: false` (`cinder/api/schemas/volumes.py` `update` L86-115).
-rest-dynamic-controller sends a top-level spec property whole, so an update would carry `size` and
-`imageRef` and be refused with 400. A changed size is also drift that no update could fix. Without an
-update verb, a spec change after create shows as a not-up-to-date condition naming the field, and
-nothing is sent (0.80.0 `restResources.go` Update logs "API action update not found" and returns).
+Cinder's `PUT /volumes/{volume_id}` accepts only `name`, `description`, `display_name`, `display_description` and
+`metadata`, with `additionalProperties: false` (`cinder/api/schemas/volumes.py` `update`). The update body of this
+chart has `name` and `description`; metadata has its own kind, `VolumeMetadataItem`. With oasgen-provider 1.1.0 or
+later, rest-dynamic-controller leaves the other fields out of the call, and `compareScope: updatable` leaves them out
+of the drift comparison. An earlier oasgen-provider sends them and Cinder answers 400.
+
+Size and type change only through actions (`os-extend`, `os-retype`), which this provider does not call. So a
+ValidatingAdmissionPolicy refuses an edit to `size`, `imageRef`, `volume_type` or `availability_zone` once the volume
+exists, and names the field. A `size` may be set to `status.volume.size`, which corrects an object edited before. The
+same policy refuses removing `name` or `description`, and surrounding spaces, which Cinder strips. A volume resized or
+retyped in Cinder itself is not reported as drift: read `status.volume`.
 
 ### No findby
 

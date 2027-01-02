@@ -28,14 +28,11 @@ KOG exists at the time of writing (2026-11-25).
 The KOG must be installed (see [composition](../composition/README.md)). Fill in the image id, then:
 
 ```console
-$ kubectl -n openstack create secret generic cinder-kog-unused-token \
-    --from-literal=token=unused-the-auth-bridge-sends-the-keystone-token
 $ kubectl apply -f examples/bootable-volume/volumes.yaml
 ```
 
-The token Secret is a placeholder. The OpenAPI document declares a bearer scheme, so oasgen-provider
-generates a `VolumeConfiguration` that needs one. The auth-bridge drops that header and sends its own
-Keystone token.
+The `VolumeConfiguration` names the caller's token, which the bridge requires. The composition makes its Secret,
+`cinder-kog-token`.
 
 ## Wait for `available`, not for Ready
 

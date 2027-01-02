@@ -14,15 +14,17 @@ for the kind. There is no hand-written controller and no image of its own.
 
 | Kind | Cinder API | Verbs |
 |------|------------|-------|
-| `Volume` (`blockstorage.openstack.krateo.io/v3-0`) | `POST /volumes`, `GET` and `DELETE /volumes/{volume_id}` | create, get, delete |
+| `Volume` (`blockstorage.openstack.krateo.io/v3-0`) | `POST /volumes`, `GET`, `PUT` and `DELETE /volumes/{volume_id}` | create, get, update, delete |
 | `VolumeMetadataItem` (`blockstorage.openstack.krateo.io/v3-0`) | `PUT`, `GET` and `DELETE /volumes/{volume_id}/metadata/{key}` | create, get, update, delete |
 
 - **Spec:** `spec.volume.size` (GiB, required), `name`, `description`, `imageRef` (makes the volume
   bootable), `volume_type`, `availability_zone`.
 - **Status:** `status.volume.id`, `status`, `size`, `bootable`, `attachments`, `volume_type`,
   `availability_zone`, `name`.
-- **No update verb.** Cinder's update accepts only name, description and metadata, and the controller
-  would send the whole `spec.volume`. [docs/overview.md](docs/overview.md) explains it.
+- **Update changes `name` and `description`** and needs oasgen-provider 1.1.0 or later. `size`, `imageRef`,
+  `volume_type` and `availability_zone` are fixed once the volume exists, and an edit is refused by name
+  (`createOnlyPolicy`, Kubernetes 1.30). Extending a volume isn't supported. Remove neither `name` nor `description`:
+  set an empty string to clear it. [docs/overview.md](docs/overview.md#update-name-and-description) explains it.
 - **One metadata key per `VolumeMetadataItem`** (`spec.volume_id`, `spec.key`, `spec.value`). It writes
   and removes only its own key; every other key on the volume, whoever set it, is left alone. This is how a
   platform copies its tags onto volumes: the platform's keys are managed **only** through
@@ -35,19 +37,24 @@ through KOG controllers.
 
 ## Install
 
-Requires **oasgen-provider >= 0.80.0 except 0.83.0, 0.85.0, 0.85.1, 0.91.0** (the versions above 0.80.0
-that oasgen-provider has retracted, read 2026-11-25). CI renders the chart with 0.80.0, the version
-krateo-openstack-blueprint installs, and with 0.93.0. `hack/validate-findby-identifiers.py` reads this
-line, so keep it the one place the minimum is stated.
+Requires **oasgen-provider >= 1.1.0**: a change of a volume's name or description sends only the fields that can be
+changed, and older versions add others to the request (krateo-platformops/oasgen-provider#960), which Cinder refuses. CI
+also renders the chart with 0.80.0 and 0.93.0; that proves the kinds are generated, not that a change works.
+`hack/validate-findby-identifiers.py` reads this line, so keep it the one place the minimum is stated.
 
 On krateo-openstack-blueprint, set `kogCredentials.enabled: true`. Keystone then renders the Secret
 `openstack-kog-clouds` in the Openstack release's namespace. Install the KOG in that namespace:
 
 ```bash
 helm upgrade --install openstack-cinder-provider-kog \
-  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.2 \
+  oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.3.0 \
   -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
 ```
+
+**The callers need a token.** The auth-bridge answers only requests that carry it. The chart makes the Secret
+`<credentials Secret>-caller-token` (here `openstack-kog-clouds-caller-token`, key `token`) if it isn't there. Name it in the
+`tokenRef` of every `VolumeConfiguration` and `VolumeMetadataItemConfiguration`, or their resources get 401;
+`helm get notes` prints the lines. See "The caller's token" in [docs/configuration.md](docs/configuration.md#chart-values).
 
 Elsewhere, put an admin `clouds.yaml` in a Secret first:
 
@@ -58,6 +65,25 @@ kubectl -n openstack create secret generic cinder-clouds --from-file=clouds.yaml
 Or install through Krateo with the `CompositionDefinition`: see
 [examples/composition](examples/composition/README.md). Full walkthrough:
 [docs/usage.md](docs/usage.md).
+
+## Upgrading from 0.2.2 or earlier
+
+In this order; no volume is made, changed or deleted by it:
+
+1. **oasgen-provider** to a version the line under "Install" allows.
+2. **The callers' token.** Make the Secret `<credentials Secret>-caller-token` in the release's namespace, with a random value
+   of at least 32 characters under the key `token`. Name it in the `tokenRef` of every Configuration of this provider and wait
+   until the resources are `Ready`. 0.2.2 ignores it.
+3. **This chart.**
+4. **One restart of the volume controller.** The running one read its verbs when it started and doesn't use the new update
+   until it restarts. Until then a changed name stays on the object, which says `UpdateNotDeclared`:
+
+   ```bash
+   kubectl -n <namespace> rollout restart deployment <release>-volume-controller
+   ```
+
+If you upgrade the chart before step 2, resources are not `Ready` (401) until every `tokenRef` names the Secret, and go on by
+themselves afterwards. `authBridge.callerToken.required: false` switches the check off.
 
 ## Configure
 
@@ -113,12 +139,9 @@ and that endpoint is the v3 root with **no project id**. Chosen on purpose:
   The auth-bridge forwards to the catalog URL as it is, so `/volumes` reaches `.../v3/volumes`.
 - **The proxy has no project id to add.** It holds a Keystone session, not a project id, and a project id
   in the OpenAPI path would become a spec field on every Volume.
-- **The readiness probe needs it.** The probe is `GET /` through the proxy, which Cinder answers with
-  its v3 version document only at the v3 root.
 
 `values.schema.json` refuses an `upstreamEndpoint` that does not end in `/v3`. A cloud whose catalog
-carries `/v3/<project_id>` still works for the API calls, but set `upstreamEndpoint` to its `/v3` root
-so the readiness probe passes.
+carries `/v3/<project_id>` works too.
 
 ## Examples
 
