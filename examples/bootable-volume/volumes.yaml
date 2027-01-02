@@ -2,11 +2,8 @@
 # krateo-openstack-blueprint #308's run B: boot a nova-kog Instance from boot-volume, then attach
 # data-volume to it. Namespace openstack: the KOG is installed there (examples/composition).
 #
-# The VolumeConfiguration exists because the OpenAPI document declares a bearer scheme. The
-# auth-bridge drops that header and sends its own Keystone token, so the referenced Secret holds a
-# placeholder, not a credential:
-#   kubectl -n openstack create secret generic cinder-kog-unused-token \
-#     --from-literal=token=unused-the-auth-bridge-sends-the-keystone-token
+# The VolumeConfiguration names the caller's token of the auth-bridge, not a Keystone token. The chart makes the
+# Secret when it is installed with authBridge.callerToken.secretName=cinder-kog-token
 ---
 apiVersion: blockstorage.openstack.krateo.io/v1alpha1
 kind: VolumeConfiguration
@@ -17,7 +14,7 @@ spec:
   authentication:
     bearer:
       tokenRef:
-        name: cinder-kog-unused-token
+        name: cinder-kog-token
         namespace: openstack
         key: token
 ---

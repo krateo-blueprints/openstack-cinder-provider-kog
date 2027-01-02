@@ -13,9 +13,8 @@ timestamp: 2026-11-25T00:00:00Z
 
 # Usage
 
-Status on 2026-11-25: the chart renders, and oasgen-provider's generator (0.80.0 and 0.93.0) turns it
-into valid-looking CRDs. **No cluster has run it yet.** The first live run is krateo-openstack-blueprint
-#308's run B.
+Status on 2027-01-02: run on a cluster against Cinder 2026.1. A volume is made, its name, description and metadata are
+changed, and it is deleted.
 
 ## Prerequisites
 
@@ -31,8 +30,9 @@ into valid-looking CRDs. **No cluster has run it yet.** The first live run is kr
 
 ```console
 $ helm upgrade --install openstack-cinder-provider-kog \
-    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.2.2 \
-    -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds
+    oci://ghcr.io/krateo-blueprints/charts/openstack-cinder-provider-kog --version 0.3.0 \
+    -n openstack --set authBridge.cloudsSecret=openstack-kog-clouds \
+    --set authBridge.callerToken.secretName=cinder-kog-token
 ```
 
 ## Install through Krateo
@@ -46,7 +46,7 @@ you register it.
 
 ```console
 $ kubectl -n openstack get deploy openstack-cinder-provider-kog-auth-bridge
-$ kubectl -n openstack logs deploy/openstack-cinder-provider-kog-auth-bridge | head -1
+$ kubectl -n openstack logs deploy/openstack-cinder-provider-kog-auth-bridge | grep endpoint=
 [proxy] cloud=openstack service=block-storage endpoint=http://cinder-api.openstack.svc.cluster.local:8776/v3
 $ kubectl -n openstack get restdefinitions
 $ kubectl get crd volumes.blockstorage.openstack.krateo.io volumeconfigurations.blockstorage.openstack.krateo.io
@@ -59,12 +59,10 @@ to the `/v3` root.
 ## Create volumes
 
 ```console
-$ kubectl -n openstack create secret generic cinder-kog-unused-token \
-    --from-literal=token=unused-the-auth-bridge-sends-the-keystone-token
 $ kubectl apply -f examples/bootable-volume/volumes.yaml
 ```
 
-The token is a placeholder: the auth-bridge sends its own Keystone token
+The `VolumeConfiguration` names the caller's token, which the bridge requires; the install above made its Secret
 ([configuration](configuration.md#volumeconfiguration)).
 
 ## Wait for `available`
@@ -82,9 +80,9 @@ cause.
 
 ## Change a volume
 
-There is no update verb. After create, a changed `spec.volume` field shows as a not-up-to-date condition
-naming the field, and nothing is sent to Cinder. To change a volume, delete and recreate it, or change it
-in Cinder and bring the spec back in line.
+A changed `spec.volume.name` or `spec.volume.description` is sent to Cinder. A change to `size`, `imageRef`,
+`volume_type` or `availability_zone` is refused once the volume exists, with a message that names the field. Set an empty
+string to clear a description.
 
 ## Delete
 
@@ -98,9 +96,34 @@ attachment, then the Instance, then the Volume.
 
 ## Troubleshooting
 
-- **The auth-bridge is not Ready:** its probe is `GET /` through the proxy. Cinder answers it at the `/v3`
-  root. Check the proxy log for the endpoint and for Keystone errors.
+- **The auth-bridge is not Ready:** its probe is `GET /_bridge/ready`, which the proxy answers itself, so the proxy isn't
+  running or can't mount the Secret with `clouds.yaml`. Look at the pod's events and its log.
+- **The auth-bridge is Ready, but resources aren't:** read their conditions. 401 means the `tokenRef` of their
+  Configuration doesn't name an accepted token ([configuration](configuration.md#chart-values), "The caller's token"). 503
+  means Keystone refuses the login or can't be reached; the proxy's log and `GET /_bridge/auth` say which.
+- **An object is not Ready with `SpecChangeOutsideCompareScope` on `X-Openstack-Request-Id`:** the request id was added or
+  changed after the object was created. Take the change back.
 - **A Volume shows a not-up-to-date condition on `volume_type`:** the spec names the type by ID, and
   Cinder reports it by name. Use the name.
 - **A Volume came back after it was deleted in Cinder:** expected while its CR exists. The get answered
   `404`, and the controller read that as "create it".
+- **A Volume stays at `CreateOutcomeUnanswerable`:** see the next section.
+
+## A volume that stays at `CreateOutcomeUnanswerable`
+
+When the order for a volume gets no clear answer, the controller doesn't send it again: the volume may exist, and a second one
+would be made. This happens when the connection breaks, when Cinder or the auth-bridge answers 5xx, and when Keystone refuses the
+login of the auth-bridge (503). Cinder has no unique names, so the controller can't look for the volume itself. The object is then
+`Ready=False` with the reason `CreateOutcomeUnanswerable`, also after the cause is gone. Correct the cause first, then:
+
+1. Look in Cinder for a volume with that name that no other object holds: `openstack volume list --name <name> --long`.
+2. **No such volume:** remove the mark, and the order is sent again.
+
+   ```console
+   $ kubectl -n <namespace> annotate volume.blockstorage.openstack.krateo.io <object> krateo.io/external-create-pending-
+   ```
+
+   Or delete the object and apply it again.
+3. **The volume is there:** delete it in Cinder, then do step 2. If the object is deleted instead, the volume stays in Cinder.
+
+A 401 from the auth-bridge isn't such a case: nothing was created, and the order is sent again by itself.

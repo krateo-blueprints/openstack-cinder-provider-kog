@@ -105,6 +105,26 @@ jobs:
       - name: a kind added later keeps its OpenAPI ConfigMap on a way back (hack/validate-kept-configmaps.py)
         run: python3 hack/validate-kept-configmaps.py chart
 
+      # Gating. The update of a volume carries only what Cinder takes, and the request id its create carries; an edit
+      # it cannot carry is refused by a policy. Plants its own faults.
+      - name: An edit reaches Cinder or is refused (hack/validate-create-only-fields.py)
+        run: python3 hack/validate-create-only-fields.py chart
+
+      # Gating. The bridge's behaviour against a made-up Keystone: credentials, the caller's token, paths and broken requests.
+      - name: Auth-bridge behaviour (hack/test-auth-bridge.py)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet "openstacksdk==4.10.0"
+          python3 hack/test-auth-bridge.py
+
+      # Gating. The bridge requires the caller's token unless an explicit `false` switches it off; the Job that makes the Secret
+      # may only create, and no value is in the render. Plants its own faults.
+      - name: The caller's token is required by default (hack/validate-caller-token.py)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet "pyyaml==6.0.2"
+          python3 hack/validate-caller-token.py chart
+
       # Gating. No inline { } or [ ] anywhere: committed YAML, the render, the OpenAPI asset, docs blocks.
       - name: YAML is block style (hack/check-yaml-block-style.py)
         run: python3 hack/check-yaml-block-style.py "$RUNNER_TEMP/render.yaml" .

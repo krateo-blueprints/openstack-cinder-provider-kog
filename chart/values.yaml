@@ -30,6 +30,13 @@ restdefinitions:
     resourceGroup: ""
     resourceKind: VolumeMetadataItem
 
+# The fields OpenStack fixes when it creates a volume (size, imageRef, volume_type, availability_zone). With this on, a
+# ValidatingAdmissionPolicy (Kubernetes >= 1.30) refuses an edit to one of them on a Volume that exists, and names the
+# field; it also refuses removing name or description, or giving them surrounding spaces. Without it such an edit is
+# accepted and changes nothing in OpenStack. Turn it off on an older cluster.
+createOnlyPolicy:
+  enabled: true
+
 # auth-bridge: a stateless Keystone-auth reverse proxy (openstacksdk). The generated controller sends
 # plain HTTP here; the proxy adds a fresh X-Auth-Token and forwards to the block-storage endpoint.
 # The script is chart/scripts/openstack-auth-proxy.py, byte-identical to openstack-glance-operator-kog's.
@@ -42,6 +49,20 @@ authBridge:
   enabled: true
   replicaCount: 1
   cloudsSecret: cinder-clouds
+  # Re-read while the proxy runs: a changed password needs no restart.
+  # Seconds before the proxy retries credentials Keystone rejected. Until the Secret changes or this
+  # passes, requests get 503 without reaching Keystone, so a stale password cannot lock the account.
+  credentialRetrySeconds: 300
+  # The caller's token: every request to the bridge except the readiness probe must carry it, anything else gets 401. Point the
+  # tokenRef of every Configuration at this Secret, key `token`.
+  callerToken:
+    # Only an explicit `false` switches it off.
+    required: true
+    # A Secret in this release's namespace; each key is one accepted token of at least 32 characters. Re-read while running.
+    # Empty: <name of the credentials Secret>-caller-token.
+    secretName: ""
+    # Make the Secret with a random value when it isn't there. An existing one is never read or changed.
+    create: true
   osCloud: openstack
   # The catalog service type. block-storage is the official type; keystoneauth matches it to a
   # catalog entry of type volumev3 (the type the blueprint registers). Do not set volumev3: that

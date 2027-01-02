@@ -111,6 +111,8 @@ paths:
     put:
       operationId: updateVolumeMetadataItem
       summary: Set one metadata item of a volume
+      parameters:
+        {{- include "openstack-cinder-provider-kog.requestIdParameter" . | nindent 8 }}
       requestBody:
         required: true
         content:
@@ -127,6 +129,8 @@ paths:
     delete:
       operationId: deleteVolumeMetadataItem
       summary: Delete one metadata item of a volume
+      parameters:
+        {{- include "openstack-cinder-provider-kog.requestIdParameter" . | nindent 8 }}
       responses:
         '200':
           description: OK, no body

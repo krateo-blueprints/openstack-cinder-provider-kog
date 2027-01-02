@@ -13,6 +13,43 @@ timestamp: 2026-11-25T00:00:00Z
 
 Release notes live in GitHub Releases.
 
+## 0.3.0: a changed name or description reaches Cinder, and the auth-bridge can require the caller's token
+
+Update an installation in this order: oasgen-provider, the callers' token, this chart, one restart of the volume
+controller. The README has the steps.
+
+### A changed name or description reaches Cinder
+
+- **Why:** `Volume` had no update verb, so an edit never reached OpenStack.
+- **What:** `PUT /volumes/{volume_id}` with `name` and `description`, `compareScope: updatable`, and a
+  ValidatingAdmissionPolicy (`createOnlyPolicy`) that refuses, by name, what an update cannot carry. Needs
+  oasgen-provider 1.1.0 or later for the update, and Kubernetes 1.30 for the policy.
+- **Upgrade:** restart the volume controller once; a running one doesn't use a verb that was added later (README).
+- **Gate:** `hack/validate-create-only-fields.py`.
+
+### The request id
+
+- **What:** the optional field `spec.X-Openstack-Request-Id` on both kinds. OpenStack writes it into its own records as the
+  global request id of the calls that create, change and delete the resource.
+- **Limit:** set it when you create the object. Added or changed later it is never sent, and the object is not `Ready`
+  (`SpecChangeOutsideCompareScope`) until the change is taken back.
+
+### The caller's token of the auth-bridge
+
+- **What:** the auth-bridge can require the caller's token (`authBridge.callerToken`), and does by default. A Job of the chart makes the
+  Secret once; or you name one of your own. See "The caller's token" in [configuration.md](configuration.md).
+- **Breaking:** with the default, a request without an accepted token gets 401. A Configuration whose `tokenRef` names another value stops
+  working at the upgrade, until it is changed. `authBridge.callerToken.required: false` keeps the earlier behaviour.
+- **Upgrading:** point the `tokenRef` of every Configuration at that Secret. configuration.md has the steps, one of them without a gap.
+- **Also:** the auth-bridge passes the caller's `X-Openstack-Request-Id` on to OpenStack.
+- **The same bridge as the sibling KOGs:** `clouds.yaml` is re-read while it runs, it waits after Keystone refused the credentials
+  (`authBridge.credentialRetrySeconds`), and the readiness probe is `GET /_bridge/ready`. So its pod is `Ready` also while
+  Cinder can't be reached or Keystone refuses the login, and `helm --wait` no longer shows such a failure; `GET /_bridge/auth`
+  with the caller's token does (200 or 503).
+- **Corrected:** the bridge accepts only request paths that begin with a slash, and ends an interrupted upload. And a refused caller is told that the connection ends
+  (`Connection: close`). Otherwise the controller could send its next create on a connection that was being closed. It got no
+  answer then, and the object stayed at `CreateOutcomeUnanswerable` for good, also with the right token.
+
 ## 0.2.2: the ConfigMap of `VolumeMetadataItem` survives going back a version
 
 - **Why:** going back to a chart before 0.2.0 while `VolumeMetadataItem` objects exist left them in deletion for good
